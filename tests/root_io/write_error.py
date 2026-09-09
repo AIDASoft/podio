@@ -35,7 +35,7 @@ def check_write_error(writer_name):
             resource.setrlimit(resource.RLIMIT_FSIZE, (limit, old_limit[1]))
             try:
                 writer.finish()
-            except Exception as exc:  # pylint: disable=broad-except
+            except Exception as exc:
                 error = exc
         finally:
             resource.setrlimit(resource.RLIMIT_FSIZE, old_limit)
