@@ -11,10 +11,12 @@
 #include <RtypesCore.h>
 
 // STL
+#include <cstdint>
 #include <memory>
-#include <optional>
+#include <mutex>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -144,11 +146,25 @@ private:
   std::vector<unsigned int> m_activeCollections = {};
 
   /// Indices of the collections that the relations of each column point to,
-  /// or an empty optional if they could not be determined from the first event
-  std::vector<std::optional<std::vector<unsigned int>>> m_dependencies = {};
+  /// found in the first event and extended when other ones are found later
+  std::vector<std::vector<unsigned int>> m_dependencies = {};
 
-  /// The collections that are read for each entry in the current event loop
-  std::vector<std::string> m_collectionsToRead = {};
+  /// Column index of each collection ID
+  std::unordered_map<uint32_t, unsigned int> m_collIDToColumn = {};
+
+  /// The collections that are read for each entry
+  struct CollectionsToRead {
+    std::vector<std::string> names{};
+    std::vector<bool> isRead{};
+  };
+
+  /// The collections that are read for each entry in the current event loop.
+  /// Replaced (not modified) when new dependencies are found, guarded by
+  /// m_collectionsToReadMtx
+  std::shared_ptr<const CollectionsToRead> m_collectionsToRead = std::make_shared<const CollectionsToRead>();
+
+  /// Mutex for m_collectionsToRead and m_dependencies
+  std::mutex m_collectionsToReadMtx{};
 
   /// Root podio readers
   std::vector<std::unique_ptr<podio::Reader>> m_podioReaders = {};
@@ -163,6 +179,15 @@ private:
   /// @param[in] collsToRead The collections to read (all if empty).
   ///
   void SetupInput(int nEvents, const std::vector<std::string>& collsToRead);
+
+  /// Add a column and, recursively, the collections that it points to
+  void addWithDependencies(CollectionsToRead& toRead, unsigned int columnIndex) const;
+
+  /// Find the collections that the relations of the collections in the frame
+  /// of this slot point to but were not read, as pairs of the column indices
+  /// of the collection with the relations and of the collection not read
+  std::vector<std::pair<unsigned int, unsigned int>> findNotReadDependencies(unsigned int slot,
+                                                                             const CollectionsToRead& toRead) const;
 };
 
 ///
