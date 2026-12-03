@@ -90,6 +90,15 @@ if(BUILD_TESTING)
     CREATE_DUMP_TEST(podio-dump-root "podio_write_root_fixture" ${PROJECT_BINARY_DIR}/tests/root_io/example_frame.root)
     CREATE_DUMP_TEST(podio-dump-detailed-root "podio_write_root_fixture" --detailed --category other_events --entries 2:3 ${PROJECT_BINARY_DIR}/tests/root_io/example_frame.root)
     CREATE_DUMP_TEST(podio-dump-all-events "podio_write_root_fixture" ${PROJECT_BINARY_DIR}/tests/root_io/example_frame.root --entries -1)
+    # Asking for a model that is not in the file must fail with the error
+    # message only, not with a python traceback from converting empty output
+    add_test(NAME podio-dump-edm-missing-model COMMAND bash -c
+      "out=$(${CMAKE_CURRENT_BINARY_DIR}/podio-dump --dump-edm not_in_file ${PROJECT_BINARY_DIR}/tests/root_io/example_frame.root 2>&1) && exit 1; echo \"$out\"; ! echo \"$out\" | grep -q Traceback"
+      )
+    PODIO_SET_TEST_ENV(podio-dump-edm-missing-model)
+    set_tests_properties(podio-dump-edm-missing-model PROPERTIES
+      FIXTURES_REQUIRED podio_write_root_fixture
+      )
 
     CREATE_LEGACY_DUMP_TEST("root" v00-16-06 v00-16-06-example.root)
     CREATE_LEGACY_DUMP_TEST("root-detailed" v00-16-06 v00-16-06-example.root --detailed --entries 2:3)

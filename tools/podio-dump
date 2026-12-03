@@ -45,7 +45,10 @@ if [ ${DUMP_MODEL} = 1 ]; then
         echo "Could not find the json-to-yaml executable (has it been instaled?)" >&2
         exit 1
     fi
-    "${THIS_DIR}"/podio-dump-tool "${ALL_ARGS[@]}" | "${THIS_DIR}"/json-to-yaml
+    # Only convert the output if the tool succeeded. Otherwise the error is
+    # already on stderr and there is no JSON to convert.
+    EDM_JSON=$("${THIS_DIR}"/podio-dump-tool "${ALL_ARGS[@]}")
+    echo "${EDM_JSON}" | "${THIS_DIR}"/json-to-yaml
 else
     if [ ${USE_GDB} = 1 ]; then
         gdb --args "${THIS_DIR}"/podio-dump-tool "${ALL_ARGS[@]}"
