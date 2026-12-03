@@ -104,6 +104,9 @@ std::vector<size_t> parseEventRange(const std::string_view evtRange) {
     } else if (std::ranges::distance(colonSplitRange) == 2 && !(*nextIt).empty()) {
       size_t start = parseSizeOrExit(*it);
       size_t stop = parseSizeOrExit(*nextIt);
+      if (stop < start) {
+        parseError();
+      }
       std::vector<size_t> events(stop - start + 1);
       std::iota(events.begin(), events.end(), start);
       return events;
