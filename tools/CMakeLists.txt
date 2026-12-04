@@ -86,6 +86,12 @@ if(BUILD_TESTING)
   endfunction()
 
   CREATE_DUMP_TEST(podio-dump-help _dummy_target_ --help)
+  # A range that ends before it starts is an error, not a huge list of entries.
+  # This fails while parsing the arguments, so the input file doesn't have to exist
+  CREATE_DUMP_TEST(podio-dump-reversed-range "" non-existent-file.root --entries 3:1)
+  set_tests_properties(podio-dump-reversed-range PROPERTIES
+    PASS_REGULAR_EXPRESSION "'3:1' cannot be parsed into a list of entries"
+    )
   if(ENABLE_ROOT)
     CREATE_DUMP_TEST(podio-dump-root "podio_write_root_fixture" ${PROJECT_BINARY_DIR}/tests/root_io/example_frame.root)
     CREATE_DUMP_TEST(podio-dump-detailed-root "podio_write_root_fixture" --detailed --category other_events --entries 2:3 ${PROJECT_BINARY_DIR}/tests/root_io/example_frame.root)
