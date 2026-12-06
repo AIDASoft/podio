@@ -96,6 +96,7 @@ class MemberParserTest(unittest.TestCase):
         self.assertEqual(parsed.description, r"a comment")
         self.assertTrue(not parsed.is_builtin)
         self.assertTrue(parsed.is_builtin_array)
+        assert parsed.array_size is not None
         self.assertEqual(int(parsed.array_size), 4)
         self.assertEqual(parsed.array_type, r"double")
         self.assertTrue(parsed.default_val is None)

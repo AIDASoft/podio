@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Python module for reading arrow files containing podio Frames"""
 
+from __future__ import annotations
+
+from pathlib import Path
+
 from ROOT import gSystem
 
 if gSystem.DynamicPathName("libpodioArrow.so", True):
@@ -17,15 +21,15 @@ from podio.utils import convert_to_str_paths  # pylint: disable=wrong-import-pos
 class Reader(BaseReaderMixin):
     """Reader class for reading podio Arrow files."""
 
-    def __init__(self, directory):
+    def __init__(self, directory: str | Path) -> None:
         """Create a reader that reads from the passed directory.
 
         Args:
             directory (str or Path): Directory to open and read data from.
         """
-        directory = convert_to_str_paths(directory)[0]
+        str_directory = convert_to_str_paths(directory)[0]
         self._reader = podio.ArrowReader()
-        self._reader.openFile(directory)
+        self._reader.openFile(str_directory)
 
         super().__init__()
 
@@ -33,13 +37,13 @@ class Reader(BaseReaderMixin):
 class Writer(BaseWriterMixin):
     """Writer class for writing podio arrow files."""
 
-    def __init__(self, directory):
+    def __init__(self, directory: str | Path) -> None:
         """Create a writer for writing files.
 
         Args:
             directory (str or Path): The name of the output directory.
         """
-        directory = convert_to_str_paths(directory)[0]
-        self._writer = podio.ArrowWriter(directory)
+        str_directory = convert_to_str_paths(directory)[0]
+        self._writer = podio.ArrowWriter(str_directory)
 
         super().__init__()

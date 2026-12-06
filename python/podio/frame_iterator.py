@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Module defining the Frame iterator used by the Reader interface"""
 
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
 # pylint: disable-next=import-error # gbl is a dynamic module from cppyy
 from cppyy.gbl import std
 from podio.frame import Frame
@@ -11,7 +16,9 @@ class FrameCategoryIterator:
     reader as well as accessing specific entries
     """
 
-    def __init__(self, reader, category, coll_names=None):
+    def __init__(
+        self, reader: Any, category: str, coll_names: Sequence[str] | None = None
+    ) -> None:
         """Construct the iterator from the reader and the category.
 
         Args:
@@ -20,15 +27,15 @@ class FrameCategoryIterator:
             coll_names (list[str]): The list of collections to read (optional,
                 all available collections will by default)
         """
-        self._reader = reader
-        self._category = category
-        self._coll_names = coll_names or []
+        self._reader: Any = reader
+        self._category: str = category
+        self._coll_names: Sequence[str] = coll_names or []
 
-    def __iter__(self):
+    def __iter__(self) -> FrameCategoryIterator:
         """The trivial implementation for the iterator protocol."""
         return self
 
-    def __next__(self):
+    def __next__(self) -> Frame:
         """Get the next available Frame or stop."""
         try:
             frame_data = self._reader.readNextEntry(self._category, self._coll_names)
@@ -39,11 +46,11 @@ class FrameCategoryIterator:
 
         raise StopIteration
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Get the number of available Frames for the passed category."""
         return self._reader.getEntries(self._category)
 
-    def __getitem__(self, entry):
+    def __getitem__(self, entry: int) -> Frame:
         """Get a specific entry.
 
         Args:

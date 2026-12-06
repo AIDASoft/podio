@@ -4,9 +4,11 @@
 Check some cases that should fail the class definition validator
 """
 
-from __future__ import print_function, absolute_import, unicode_literals
-import unittest
+from __future__ import annotations
+
 from copy import deepcopy
+from typing import Any
+import unittest
 
 from podio_gen.podio_config_reader import (
     ClassDefinitionValidator,
@@ -32,7 +34,7 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             MemberVariable(array_type="int", array_size="4", name="anArray"),
         ]
 
-        self.valid_component = {
+        self.valid_component: dict[str, dict[str, Any]] = {
             "Component": {
                 "Members": valid_component_members,
                 "ExtraCode": {
@@ -52,7 +54,7 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             ),
         ]
 
-        self.valid_datatype = {
+        self.valid_datatype: dict[str, dict[str, Any]] = {
             "DataType": {
                 "Author": "Mr. Bean",
                 "Description": "I am merely here for a test",
@@ -70,7 +72,7 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             }
         }
 
-        self.valid_interface = {
+        self.valid_interface: dict[str, dict[str, Any]] = {
             "InterfaceType": {
                 "Author": "Karma Chameleon",
                 "Description": "I can be many things but only one at a time",
@@ -79,7 +81,7 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             }
         }
 
-        self.valid_link = {
+        self.valid_link: dict[str, dict[str, Any]] = {
             "LinkType": {
                 "Author": "Princess Zelda",
                 "Description": "Because we know our lore",
@@ -107,19 +109,19 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             "const_declaration"
         ] = "// not even valid c++ passes here"
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm(component, {}), False)
+            self.validate(make_dm(component, {}))
 
         component = deepcopy(self.valid_component)
         component["Component"]["ExtraCode"]["const_implementation"] = "// it does not either here"
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm(component, {}), False)
+            self.validate(make_dm(component, {}))
 
     def test_component_invalid_member(self):
         # non-builtin type
         component = deepcopy(self.valid_component)
         component["Component"]["Members"].append(MemberVariable(type="NonBuiltinType", name="foo"))
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm(component, {}), False)
+            self.validate(make_dm(component, {}))
 
         # non-builtin array that is also not in another component
         component = deepcopy(self.valid_component)
@@ -127,7 +129,7 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             MemberVariable(array_type="NonBuiltinType", array_size=3, name="complexArray")
         )
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm(component, {}), False)
+            self.validate(make_dm(component, {}))
 
     def test_component_valid_members(self):
         self._assert_no_exception(
@@ -135,7 +137,6 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             "{} should not raise for a valid component",
             self.validate,
             make_dm(self.valid_component, {}),
-            False,
         )
 
         components = deepcopy(self.valid_component)
@@ -151,7 +152,6 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             "{} should allow for component members in components",
             self.validate,
             make_dm(components, {}),
-            False,
         )
 
     def test_datatype_valid_members(self):
@@ -213,19 +213,19 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             datatype = deepcopy(self.valid_datatype)
             del datatype["DataType"][required]
             with self.assertRaises(DefinitionError):
-                self.validate(make_dm({}, datatype), False)
+                self.validate(make_dm({}, datatype))
 
         datatype = deepcopy(self.valid_datatype)
         datatype["DataType"]["ExtraCode"][
             "invalid_extracode"
         ] = "an invalid entry to the ExtraCode"
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm({}, datatype), False)
+            self.validate(make_dm({}, datatype))
 
         datatype = deepcopy(self.valid_datatype)
         datatype["InvalidCategory"] = {"key": "invalid value"}
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm({}, datatype), False)
+            self.validate(make_dm({}, datatype))
 
     def test_datatype_invalid_members(self):
         datatype = deepcopy(self.valid_datatype)
@@ -300,21 +300,21 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
         datatype = deepcopy(self.valid_datatype)
         datatype["DataType"][rel_type] = [MemberVariable(type="NonExistentDataType", name="aName")]
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm({}, datatype), False)
+            self.validate(make_dm({}, datatype))
 
         datatype = deepcopy(self.valid_datatype)
         datatype["DataType"][rel_type] = [
             MemberVariable(type="Component", name="componentRelation")
         ]
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm(self.valid_component, datatype), False)
+            self.validate(make_dm(self.valid_component, datatype))
 
         datatype = deepcopy(self.valid_datatype)
         datatype["DataType"][rel_type] = [
             MemberVariable(array_type="int", array_size="42", name="arrayRelation")
         ]
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm({}, datatype), False)
+            self.validate(make_dm({}, datatype))
 
     def test_datatype_invalid_many_relations(self):
         self._test_datatype_invalid_relations("OneToManyRelations")
@@ -331,7 +331,6 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             "{} should validate builtin VectorMembers",
             self.validate,
             make_dm({}, self.valid_datatype),
-            False,
         )
 
         self.valid_datatype["DataType"]["VectorMembers"] = [
@@ -342,14 +341,13 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             "{} should validate component VectorMembers",
             self.validate,
             make_dm(self.valid_component, self.valid_datatype),
-            False,
         )
 
     def test_datatype_invalid_vector_members(self):
         datatype = deepcopy(self.valid_datatype)
         datatype["DataType"]["VectorMembers"] = [MemberVariable(type="DataType", name="invalid")]
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm({}, datatype), False)
+            self.validate(make_dm({}, datatype))
 
         datatype["Brian"] = {
             "Author": "Graham Chapman",
@@ -363,7 +361,7 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             ],
         }
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm({}, datatype), False)
+            self.validate(make_dm({}, datatype))
 
         datatype = deepcopy(self.valid_datatype)
         datatype["DataType"]["VectorMembers"] = [
@@ -374,7 +372,7 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             )
         ]
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm({}, datatype), False)
+            self.validate(make_dm({}, datatype))
 
     def test_component_valid_upstream(self):
         """Test that a component from an upstream datamodel passes here"""
@@ -480,7 +478,7 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
 
     def test_datatype_invalid_upstream(self):
         """Test that datatypes that are not from upstream cannot be used"""
-        basetype = {
+        basetype: dict[str, dict[str, Any]] = {
             "DsType": {
                 "Author": "Less sophisticated datamodel authors",
                 "Description": "A datatype trying to use non-existant upstream content",
@@ -528,7 +526,6 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             "{} should not raise for a valid interface type",
             self.validate,
             make_dm({}, self.valid_datatype, self.valid_interface),
-            False,
         )
 
     def test_interface_invalid_fields(self):
@@ -545,14 +542,14 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             int_type = deepcopy(self.valid_interface)
             del int_type["InterfaceType"][req]
             with self.assertRaises(DefinitionError):
-                self.validate(make_dm({}, self.valid_datatype, int_type), False)
+                self.validate(make_dm({}, self.valid_datatype, int_type))
 
     def test_interface_only_defined_datatypes(self):
         """Make sure that the interface only uses defined datatypes"""
         int_type = deepcopy(self.valid_interface)
         int_type["InterfaceType"]["Types"].append(DataType("UndefinedType"))
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm({}, self.valid_datatype, int_type), False)
+            self.validate(make_dm({}, self.valid_datatype, int_type))
 
         int_type = deepcopy(self.valid_interface)
         int_type["InterfaceType"]["Types"].append(DataType("Component"))
@@ -560,7 +557,7 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
         int_type = deepcopy(self.valid_interface)
         int_type["InterfaceType"]["Types"].append(DataType("float"))
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm({}, self.valid_datatype, int_type), False)
+            self.validate(make_dm({}, self.valid_datatype, int_type))
 
     def test_interface_no_redefining_datatype(self):
         """Make sure that there is no datatype already with the same name"""
@@ -573,7 +570,7 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             }
         }
         with self.assertRaises(DefinitionError):
-            self.validate(make_dm({}, self.valid_datatype, int_type), False)
+            self.validate(make_dm({}, self.valid_datatype, int_type))
 
     def test_datatype_uses_interface_type(self):
         """Make sure that a data type can use a valid interface definition"""
@@ -586,7 +583,6 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             "{} should allow to use relations to interface types",
             self.validate,
             make_dm({}, datatype, self.valid_interface),
-            False,
         )
 
     def test_interface_valid_upstream(self):
