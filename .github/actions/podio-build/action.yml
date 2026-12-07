@@ -75,6 +75,7 @@ runs:
     - uses: cvmfs-contrib/github-action-cvmfs@d705955b32075b4b0178f3a0160b6fe527483cf8 # v5.7
       with:
         cvmfs_debuglog: /tmp/cvmfs-@fqrn@.log
+        cvmfs_repositories: sft.cern.ch,sw-nightlies.hsf.org,sw.hsf.org,sft-nigthlies.cern.ch
     - name: CVMFS diagnostics (pre)
       if: always()
       shell: bash
