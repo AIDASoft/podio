@@ -187,6 +187,10 @@ Passing in a size argument is optional; If no argument is passed all elements wi
 if an argument is passed only as many elements as requested will be returned.
 If the collection holds less elements than are requested, only as many elements as are available will be returned.
 
+Since PODIO collections do not use columnar layout natively, extracting fields into vectors requires iterating over the collection and copying the data. This can be a relatively costly operation, particularly for large collections. Therefore, extracted vectors should preferably be reused rather than recreated whenever possible.
+
+Furthermore, when several fields are needed, it may be more efficient to extract them explicitly in a single loop over the collection rather than calling the individual extraction methods separately. This avoids repeated iterations over the collection.
+
 ## `podio::Frame` container
 
 The `podio::Frame` is the main container for containing and grouping collections

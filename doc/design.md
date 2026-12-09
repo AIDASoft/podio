@@ -54,7 +54,7 @@ It is important to note that objects that are "owned" by a collection (i.e. they
 
 ### Vectorization support / notebook pattern
 
-As an end-user oriented library, PODIO provides only a limited support for struct-of-arrays (SoA) memory layouts. In the vision, that the data used for heavy calculations is best copied locally, the library provides convenience methods for extracting the necessary information from the collections. More details can be found in the examples section of this document.
+PODIO does not provide direct struct-of-arrays (SoA) views of its collections, nor does it guarantee a contiguous allocation of the underlying data. Instead, it provides convenience methods for extracting individual fields into standard C++ vectors. These methods iterate over the collection and copy the requested data into independent, contiguous vectors. This allows users to work with local copies containing only the data needed for computationally intensive operations, which can be beneficial for vectorization and numerical computations.
 
 ## Handling mutability
 
