@@ -10,6 +10,8 @@ if ROOT.gSystem.Load("libTestDataModelDict") < 0:
 rdf = CreateDataFrame("example_frame.root")
 
 assert rdf.Count().GetValue() == 10
+# A second event loop on the same RDataFrame has to process all entries again
+assert rdf.Count().GetValue() == 10
 
 rdf = CreateDataFrame("example_frame_?.root")
 
