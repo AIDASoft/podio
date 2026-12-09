@@ -17,6 +17,17 @@ if res < 0:
 
 For reference usage, see the [Python module of EDM4hep](https://github.com/key4hep/EDM4hep/blob/main/python/edm4hep/__init__.py).
 
+## Object lifetimes
+
+In Python, objects are destroyed as soon as there are no references to them, even in the middle of a statement. Collections obtained from a `podio.Frame` (via `get` or `put`) keep that Frame alive, so code like `len(frames[0].get("mcparticles"))` works as expected. However, objects obtained from a collection do not keep the collection alive, so they should not be used after the collection (and the Frame it belongs to) is gone:
+
+```python
+particle = frames[0].get("mcparticles")[0]  # the Frame and collection are gone after this line
+particle.getEnergy()  # accesses already freed memory
+```
+
+If an object is needed after its collection is gone, keep a reference to the Frame or the collection, extract the necessary values, or `clone()` the object. Note that the relations of a cloned object still point to the objects in the original collection.
+
 ## Pythonizations
 
 Python as a language uses different constructions and conventions than C++, perfectly fine C++ code translated one to one to Python could be clunky by Python's standard. cppyy offers a mechanism called [pythonizations](https://cppyy.readthedocs.io/en/latest/pythonizations.html) to make the resulting bindings more pythonic. Some basic pythonizations are included automatically (for instance `operator[]` is translated to `__getitem__`) but others can be specified by a user.
