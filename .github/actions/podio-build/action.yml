@@ -80,14 +80,15 @@ runs:
       if: always()
       shell: bash
       run: |
+        set +e  # diagnostics only, never fail the job
         cat /etc/cvmfs/default.local
         cvmfs_config showconfig sft.cern.ch | grep -E 'PROXY|SERVER_URL|TIMEOUT|RETRIES|GEOAPI|CACHE|QUOTA'
         time cvmfs_config probe
         cvmfs_config stat -v sft.cern.ch
-        cvmfs_talk -i sft.cern.ch host info
-        cvmfs_talk -i sft.cern.ch proxy info
-        cvmfs_talk -i sft.cern.ch internal affairs
-        journalctl --no-pager | grep -i cvmfs | tail -100
+        sudo cvmfs_talk -i sft.cern.ch host info
+        sudo cvmfs_talk -i sft.cern.ch proxy info
+        sudo cvmfs_talk -i sft.cern.ch internal affairs
+        sudo journalctl --no-pager | grep -i cvmfs | tail -100
     # This caches <workspace>/build/ExternalData, so it only works if podio is
     # checked out directly into the workspace
     - uses: key4hep/key4hep-actions/cache-external-data@main
@@ -145,14 +146,15 @@ runs:
       if: always()
       shell: bash
       run: |
+        set +e  # diagnostics only, never fail the job
         cat /etc/cvmfs/default.local
         cvmfs_config showconfig sft.cern.ch | grep -E 'PROXY|SERVER_URL|TIMEOUT|RETRIES|GEOAPI|CACHE|QUOTA'
         time cvmfs_config probe
         cvmfs_config stat -v sft.cern.ch
-        cvmfs_talk -i sft.cern.ch host info
-        cvmfs_talk -i sft.cern.ch proxy info
-        cvmfs_talk -i sft.cern.ch internal affairs
-        journalctl --no-pager | grep -i cvmfs | tail -100
+        sudo cvmfs_talk -i sft.cern.ch host info
+        sudo cvmfs_talk -i sft.cern.ch proxy info
+        sudo cvmfs_talk -i sft.cern.ch internal affairs
+        sudo journalctl --no-pager | grep -i cvmfs | tail -100
     # The debug logs are written by the (root-owned) cvmfs client, so they have
     # to be copied and made readable before they can be uploaded
     - name: Collect CVMFS debug logs
