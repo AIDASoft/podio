@@ -96,7 +96,9 @@ runs:
     # checked out directly into the workspace
     - uses: key4hep/key4hep-actions/cache-external-data@main
       if: inputs.source-dir == '.'
-    - uses: aidasoft/run-lcg-view@d8db17c61216548c9192889942d46ff2d7c3a3b6 # v6
+    # Testing https://github.com/AIDASoft/run-lcg-view/pull/24 to only save the
+    # ccache for non pull request events
+    - uses: tmadlener/run-lcg-view@bae9832ca727520d31e77c27bed323a6e1010357 # ccache-save-control
       with:
         release-platform: ${{ inputs.release-platform }}
         view-path: ${{ inputs.view-path }}
