@@ -33,7 +33,8 @@ jobs:
           ccache-key: ccache-key4hep-${{ matrix.image }}-sw-nightlies.hsf.org
           # Remove the podio of the Key4hep stack from the environment
           setup: k4_local_repo
-          cmake-args: -DPODIO_RUN_STRACE_TEST=ON
+          # The strace test fails with the nightlies (ROOT 6.42)
+          cmake-args: ${{ matrix.cvmfs_repo == 'sw.hsf.org' && '-DPODIO_RUN_STRACE_TEST=ON' || '' }} ${{ matrix.cmake-args }}
 
   # Single job that can be used as required check, independent of the matrix
   key4hep-ok:
