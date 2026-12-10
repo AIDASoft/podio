@@ -156,7 +156,8 @@ class FrameTest(unittest.TestCase):
 
     def test_frame_empty_parameters(self):
         """Check that working with empty parameters works"""
-        for value in ([], ()):
+        empty_values: tuple[list[int | float | str], tuple[()]] = ([], ())
+        for value in empty_values:
             with self.subTest(value=value):
                 frame = Frame()
                 with self.assertRaisesRegex(ValueError, "explicit as_type"):

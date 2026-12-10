@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Module for the python bindings of the podio::Frame"""
 
+from __future__ import annotations
+
 from copy import deepcopy
+from typing import Any
 
 import cppyy
 
@@ -41,7 +44,7 @@ SUPPORTED_PARAMETER_TYPES = (
 )
 
 
-def _get_cpp_types(type_str):
+def _get_cpp_types(type_str: str) -> list[tuple[str, str]]:
     """Get all possible c++ types from the passed py_type string."""
     types = [t for t in SUPPORTED_PARAMETER_TYPES if type_str in t]
     if not types:
@@ -50,14 +53,14 @@ def _get_cpp_types(type_str):
     return types
 
 
-def _get_cpp_vector_types(type_str):
+def _get_cpp_vector_types(type_str: str) -> list[str]:
     """Get the possible std::vector<cpp_type> from the passed py_type string."""
     # Gather a list of all types that match the type_str (c++ or python)
     types = _get_cpp_types(type_str)
     return [f"std::vector<{t[0]}>" for t in types]
 
 
-def _is_collection_base(thing):
+def _is_collection_base(thing: Any) -> bool:
     """Check whether the passed thing is a podio::CollectionBase
 
     Args:
@@ -82,7 +85,7 @@ class Frame:
     _coll_nullptr = cppyy.bind_object(cppyy.nullptr, "podio::CollectionBase")
     _root_6_36 = ROOT.__version__ >= "6.36.00"
 
-    def __init__(self, data=None):
+    def __init__(self, data: Any = None) -> None:
         """Create a Frame.
 
         Args:
@@ -90,13 +93,13 @@ class Frame:
         """
         # Explicitly check for None here, to not return empty Frames on nullptr data
         if data is not None:
-            self._frame = podio.Frame(data.__smartptr__() if self._root_6_36 else data)
+            self._frame: Any = podio.Frame(data.__smartptr__() if self._root_6_36 else data)
         else:
             self._frame = podio.Frame()
 
-        self._param_key_types = self._get_param_keys_types()
+        self._param_key_types: dict[str, list[str]] = self._get_param_keys_types()
 
-    def getAvailableCollections(self):
+    def getAvailableCollections(self) -> tuple[str, ...]:
         """Get the currently available collection (names) from this Frame.
 
         Returns:
@@ -104,7 +107,7 @@ class Frame:
         """
         return tuple(str(s) for s in self._frame.getAvailableCollections())
 
-    def get(self, name):
+    def get(self, name: str) -> Any:
         """Get a collection from the Frame by name.
 
         Args:
@@ -121,7 +124,7 @@ class Frame:
             raise KeyError(f"Collection '{name}' is not available")
         return collection
 
-    def getName(self, token):
+    def getName(self, token: Any) -> str:
         """Get the name of the collection from the Frame
 
         Args:
@@ -138,7 +141,7 @@ class Frame:
         if maybeName.has_value():
             return maybeName.value()
 
-        def _get_id(tok):
+        def _get_id(tok: Any) -> str:
             if isinstance(tok, int):
                 return f"{tok:0>8x}"
             return _get_id(tok.getID())
@@ -147,7 +150,7 @@ class Frame:
             f"No collection name can be found in Frame for collection id: {_get_id(token)}"
         )
 
-    def put(self, collection, name):
+    def put(self, collection: Any, name: str) -> Any:
         """Put the collection into the frame
 
         The passed collection is "moved" into the Frame, i.e. it cannot be used any
@@ -184,7 +187,7 @@ class Frame:
             raise ValueError(f"An object with key {name} already exists in the Frame")
 
     @property
-    def parameters(self):
+    def parameters(self) -> tuple[str, ...]:
         """Get the currently available parameter names from this Frame.
 
         Returns:
@@ -192,7 +195,7 @@ class Frame:
         """
         return tuple(self._param_key_types.keys())
 
-    def get_parameter(self, name, as_type=None):
+    def get_parameter(self, name: str, as_type: str | None = None) -> Any:
         """Get the parameter stored under the given name.
 
         Args:
@@ -211,7 +214,7 @@ class Frame:
                 has been passed.
         """
 
-        def _get_param_value(par_type, name):
+        def _get_param_value(par_type: str, name: str) -> Any:
             # We can safely assume that getting the value here works, because
             # only valid keys will end up here
             par_value = self._frame.getParameter[par_type](name).value()
@@ -246,7 +249,12 @@ class Frame:
 
         return _get_param_value(vec_types[0], name)
 
-    def put_parameter(self, key, value, as_type=None):
+    def put_parameter(
+        self,
+        key: str,
+        value: int | float | str | list[Any] | tuple[Any, ...],
+        as_type: str | None = None,
+    ) -> None:
         """Put a parameter into the Frame.
 
         Puts a parameter into the Frame after doing some (incomplete) type checks.
@@ -304,7 +312,7 @@ class Frame:
 
         self._param_key_types = self._get_param_keys_types()  # refresh the cache
 
-    def get_parameters(self):
+    def get_parameters(self) -> Any:
         """Get the complete podio::GenericParameters object stored in this Frame.
 
         Note:
@@ -317,7 +325,7 @@ class Frame:
         # Going via the not entirely intended way here
         return self._frame.getParameters()
 
-    def get_param_info(self, name):
+    def get_param_info(self, name: str) -> dict[str, int]:
         """Get the parameter type information stored under the given name.
 
         Args:
@@ -344,14 +352,14 @@ class Frame:
 
         return par_infos
 
-    def _get_param_keys_types(self):
+    def _get_param_keys_types(self) -> dict[str, list[str]]:
         """Initialize the param keys dict for easier lookup of the available parameters.
 
         Returns:
             dict: A dictionary mapping each key to the corresponding c++ type
         """
         params = self._frame.getParameters()
-        keys_dict = {}
+        keys_dict: dict[str, list[str]] = {}
         for par_type, _ in SUPPORTED_PARAMETER_TYPES:
             keys = params.getKeys[par_type]()
             for key in keys:

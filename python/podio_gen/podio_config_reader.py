@@ -1,8 +1,12 @@
 """Datamodel yaml configuration file reading and validation utilities."""
 
+from __future__ import annotations
+
+from collections.abc import Callable
 import copy
-import re
 import os
+import re
+from typing import Any
 import yaml
 
 from podio_gen.generator_utils import (
@@ -61,7 +65,10 @@ class MemberParser:
     bare_array_re = re.compile(rf" *{array_str} +{name_str} *{def_val_str} *{unit_str}")
 
     @staticmethod
-    def _parse_with_regexps(string, regexps_callbacks):
+    def _parse_with_regexps(
+        string: str,
+        regexps_callbacks: list[tuple[re.Pattern[str], Callable[[re.Match[str]], MemberVariable]]],
+    ) -> MemberVariable:
         """Parse the string using the passed regexps and corresponding callbacks that
         take the match and return a MemberVariable from it"""
         for rgx, callback in regexps_callbacks:
@@ -73,7 +80,7 @@ class MemberParser:
         )
 
     @staticmethod
-    def _full_array_conv(result):
+    def _full_array_conv(result: re.Match[str]) -> MemberVariable:
         """MemberVariable construction for array members with a docstring"""
         typ, size, name, def_val, unit, comment = result.groups()
         return MemberVariable(
@@ -86,7 +93,7 @@ class MemberParser:
         )
 
     @staticmethod
-    def _full_member_conv(result):
+    def _full_member_conv(result: re.Match[str]) -> MemberVariable:
         """MemberVariable construction for members with a docstring"""
         klass, name, def_val, unit, comment = result.groups()
         return MemberVariable(
@@ -98,7 +105,7 @@ class MemberParser:
         )
 
     @staticmethod
-    def _bare_array_conv(result):
+    def _bare_array_conv(result: re.Match[str]) -> MemberVariable:
         """MemberVariable construction for array members without docstring"""
         typ, size, name, def_val, unit = result.groups()
         return MemberVariable(
@@ -106,19 +113,23 @@ class MemberParser:
         )
 
     @staticmethod
-    def _bare_member_conv(result):
+    def _bare_member_conv(result: re.Match[str]) -> MemberVariable:
         """MemberVarible construction for members without docstring"""
         klass, name, def_val, unit = result.groups()
         return MemberVariable(name=name, type=klass, unit=unit, default_val=def_val)
 
-    def parse(self, string, require_description=True):
+    def parse(self, string: str, require_description: bool = True) -> MemberVariable:
         """Parse the passed string"""
-        default_matchers_cbs = [
+        default_matchers_cbs: list[
+            tuple[re.Pattern[str], Callable[[re.Match[str]], MemberVariable]]
+        ] = [
             (self.full_array_re, self._full_array_conv),
             (self.member_re, self._full_member_conv),
         ]
 
-        no_desc_matchers_cbs = [
+        no_desc_matchers_cbs: list[
+            tuple[re.Pattern[str], Callable[[re.Match[str]], MemberVariable]]
+        ] = [
             (self.bare_array_re, self._bare_array_conv),
             (self.bare_member_re, self._bare_member_conv),
         ]
@@ -183,7 +194,7 @@ class ClassDefinitionValidator:
     )
 
     @classmethod
-    def validate(cls, datamodel, upstream_edm=None):
+    def validate(cls, datamodel: DataModel, upstream_edm: DataModel | None = None) -> None:
         """Validate the datamodel."""
         cls._check_components(datamodel, upstream_edm)
         expose_pod_members = datamodel.options["exposePODMembers"]
@@ -192,17 +203,19 @@ class ClassDefinitionValidator:
         cls._check_links(datamodel, upstream_edm)
 
     @classmethod
-    def _check_comp(cls, member, components, upstream_edm):
+    def _check_comp(
+        cls, member: str | None, components: dict[str, Any], upstream_edm: DataModel | None
+    ) -> bool:
         """Check if the passed member is a component defined in either the datamodel
         itself or in the upstream datamodel."""
 
-        def _from_upstream():
-            return upstream_edm.components if upstream_edm else []
+        def _from_upstream() -> dict[str, Any]:
+            return upstream_edm.components if upstream_edm else {}
 
         return member in components or member in _from_upstream()
 
     @classmethod
-    def _check_components(cls, datamodel, upstream_edm):
+    def _check_components(cls, datamodel: DataModel, upstream_edm: DataModel | None) -> None:
         """Check the components."""
         for name, component in datamodel.components.items():
             for field in component:
@@ -236,7 +249,9 @@ class ClassDefinitionValidator:
                     )
 
     @classmethod
-    def _check_datatypes(cls, datamodel, expose_pod_members, upstream_edm):
+    def _check_datatypes(
+        cls, datamodel: DataModel, expose_pod_members: bool, upstream_edm: DataModel | None
+    ) -> None:
         """Check the datatypes."""
         # Get all of the datatype names here to avoid depending on the order of
         # declaration. NOTE: In this way also invalid classes will be considered,
@@ -247,7 +262,7 @@ class ClassDefinitionValidator:
             cls._check_datatype(name, definition, expose_pod_members, datamodel, upstream_edm)
 
     @classmethod
-    def _check_interfaces(cls, datamodel, upstream_edm):
+    def _check_interfaces(cls, datamodel: DataModel, upstream_edm: DataModel | None) -> None:
         """Check the interface definitions"""
         all_types = list(datamodel.datatypes.keys())
         ext_types = upstream_edm.datatypes.keys() if upstream_edm else []
@@ -263,7 +278,14 @@ class ClassDefinitionValidator:
             cls._check_interface_types(name, definition, all_types)
 
     @classmethod
-    def _check_datatype(cls, classname, definition, expose_pod_members, datamodel, upstream_edm):
+    def _check_datatype(
+        cls,
+        classname: str,
+        definition: dict[str, Any],
+        expose_pod_members: bool,
+        datamodel: DataModel,
+        upstream_edm: DataModel | None,
+    ) -> None:
         """Check that a datatype only defines valid types and relations."""
         cls._check_members(
             classname,
@@ -275,10 +297,10 @@ class ClassDefinitionValidator:
         cls._check_relations(classname, definition, datamodel, upstream_edm)
 
     @classmethod
-    def _check_links(cls, datamodel, upstream_edm):
+    def _check_links(cls, datamodel: DataModel, upstream_edm: DataModel | None) -> None:
         """Check the link definitions"""
         all_types = list(datamodel.datatypes.keys()) + list(datamodel.interfaces.keys())
-        ext_types = []
+        ext_types: list[str] = []
         if upstream_edm:
             ext_types = list(upstream_edm.datatypes.keys()) + list(upstream_edm.interfaces.keys())
         all_types.extend(ext_types)
@@ -292,13 +314,20 @@ class ClassDefinitionValidator:
             cls._check_link_types(name, definition, all_types)
 
     @classmethod
-    def _check_members(cls, classname, members, expose_pod_members, datamodel, upstream_edm):
+    def _check_members(
+        cls,
+        classname: str,
+        members: list[MemberVariable],
+        expose_pod_members: bool,
+        datamodel: DataModel,
+        upstream_edm: DataModel | None,
+    ) -> None:
         """Check the members of a class for name clashes or undefined classes."""
         all_types = list(datamodel.components.keys())
         ext_types = upstream_edm.components.keys() if upstream_edm else []
         all_types.extend(ext_types)
 
-        all_members = {}
+        all_members: dict[str, str] = {}
         for member in members:
             is_builtin = member.is_builtin or member.is_builtin_array
             in_definitions = member.full_type in all_types or member.array_type in all_types
@@ -328,10 +357,16 @@ class ClassDefinitionValidator:
                     all_members[sub_member.name] = f"member '{member.name}'"
 
     @classmethod
-    def _check_relations(cls, classname, definition, datamodel, upstream_edm):
+    def _check_relations(
+        cls,
+        classname: str,
+        definition: dict[str, Any],
+        datamodel: DataModel,
+        upstream_edm: DataModel | None,
+    ) -> None:
         """Check the relations of a class."""
 
-        def _valid_datatype(rel_type):
+        def _valid_datatype(rel_type: str) -> bool:
             if rel_type in datamodel.datatypes or rel_type in datamodel.interfaces:
                 return True
             if upstream_edm and (
@@ -364,7 +399,7 @@ class ClassDefinitionValidator:
                 )
 
     @classmethod
-    def _check_keys(cls, classname, definition):
+    def _check_keys(cls, classname: str, definition: dict[str, Any]) -> None:
         """Check the keys of a datatype."""
         allowed_keys = (
             cls.required_datatype_keys
@@ -376,12 +411,12 @@ class ClassDefinitionValidator:
         if invalid_keys:
             not_yet_impl = [k for k in invalid_keys if k in cls.not_yet_implemented_keys]
             if not_yet_impl:
-                not_yet_impl = f" (not yet implemented: {not_yet_impl})"
+                not_yet_impl_msg = f" (not yet implemented: {not_yet_impl})"
             else:
-                not_yet_impl = ""
+                not_yet_impl_msg = ""
 
             raise DefinitionError(
-                f"'{classname}' defines invalid categories: {invalid_keys}{not_yet_impl}"
+                f"'{classname}' defines invalid categories: {invalid_keys}{not_yet_impl_msg}"
             )
 
         for key in cls.required_datatype_keys:
@@ -397,7 +432,9 @@ class ClassDefinitionValidator:
                 )
 
     @classmethod
-    def _check_required_fields(cls, name, definition, required_keys, cat_name):
+    def _check_required_fields(
+        cls, name: str, definition: dict[str, Any], required_keys: tuple[str, ...], cat_name: str
+    ) -> None:
         """Check whether the keys in definition are **exactly** the required ones"""
         for key in required_keys:
             if key not in definition:
@@ -410,7 +447,9 @@ class ClassDefinitionValidator:
             raise DefinitionError(f"{cat_name} '{name}' defines invalid fields: {invalid_keys}")
 
     @classmethod
-    def _check_interface_types(cls, name, definition, known_datatypes):
+    def _check_interface_types(
+        cls, name: str, definition: dict[str, Any], known_datatypes: list[str]
+    ) -> None:
         """Check whether an interface really only uses known datatypes"""
         for wrapped_type in definition["Types"]:
             if wrapped_type.full_type not in known_datatypes:
@@ -419,7 +458,9 @@ class ClassDefinitionValidator:
                 )
 
     @classmethod
-    def _check_link_types(cls, name, definition, known_datatypes):
+    def _check_link_types(
+        cls, name: str, definition: dict[str, Any], known_datatypes: list[str]
+    ) -> None:
         """Check whether a link really only uses known datatypes"""
         for link_dir in ("From", "To"):
             if definition[link_dir].full_type not in known_datatypes:
@@ -429,7 +470,7 @@ class ClassDefinitionValidator:
                 )
 
     @classmethod
-    def _fill_defaults(cls, definition):
+    def _fill_defaults(cls, definition: dict[str, Any]) -> None:
         """Fill some of the fields with empty defaults in order to make it easier to
         handle them afterwards and not having to check every time whether they exist.
         TODO: This is a rather ugly thing to do as it strongly couples all the
@@ -456,7 +497,7 @@ class PodioConfigReader:
 
     member_parser = MemberParser()
     # default options
-    options = {
+    options: dict[str, Any] = {
         # should getters / setters be prefixed with get / set?
         "getSyntax": False,
         # should POD members be exposed with getters/setters in classes that have them as members?
@@ -466,26 +507,30 @@ class PodioConfigReader:
     }
 
     @staticmethod
-    def _handle_extracode(definition):
+    def _handle_extracode(definition: dict[str, Any]) -> dict[str, Any]:
         """Handle the extra code definition. Currently simply returning a copy"""
         return copy.deepcopy(definition)
 
     @staticmethod
-    def _expand_extracode(definitions, parent_path, directive):
+    def _expand_extracode(
+        definitions: dict[str, Any], parent_path: str | None, directive: str
+    ) -> None:
         """Expand extra code directives by including files from 'File' directives
         Relative paths to files are extended with parent_path. Mutates definitions"""
         if directive + "File" in definitions.keys():
             filename = definitions.pop(directive + "File")
             if not os.path.isabs(filename):
-                filename = os.path.join(parent_path, filename)
+                filename = os.path.join(parent_path or "", filename)
             with open(filename, "r", encoding="utf-8") as stream:
                 contents = stream.read()
             definitions[directive] = definitions.get(directive, "") + "\n" + contents
 
     @classmethod
-    def _read_component(cls, definition, parent_path, ignore_extracode=False):
+    def _read_component(
+        cls, definition: dict[str, Any], parent_path: str | None, ignore_extracode: bool = False
+    ) -> dict[str, Any]:
         """Read the component and put it into an easily digestible format."""
-        component = {}
+        component: dict[str, Any] = {}
         for name, category in definition.items():
             if name == "Members":
                 component["Members"] = []
@@ -502,9 +547,11 @@ class PodioConfigReader:
         return component
 
     @classmethod
-    def _read_datatype(cls, value, parent_path, ignore_extracode=False):
+    def _read_datatype(
+        cls, value: dict[str, Any], parent_path: str | None, ignore_extracode: bool = False
+    ) -> dict[str, Any]:
         """Read the datatype and put it into an easily digestible format"""
-        datatype = {}
+        datatype: dict[str, Any] = {}
         for category, definition in value.items():
             # special handling of the member types. Parse them here directly
             if category in ClassDefinitionValidator.valid_datatype_member_keys:
@@ -523,9 +570,9 @@ class PodioConfigReader:
         return datatype
 
     @classmethod
-    def _read_interface(cls, value):
+    def _read_interface(cls, value: dict[str, Any]) -> dict[str, Any]:
         """Read an interface definition and put it into a more easily digestible format"""
-        interface = {}
+        interface: dict[str, Any] = {}
         for category, definition in value.items():
             if category == "Members":
                 members = []
@@ -543,9 +590,9 @@ class PodioConfigReader:
         return interface
 
     @classmethod
-    def _read_link(cls, value):
+    def _read_link(cls, value: dict[str, Any]) -> dict[str, Any]:
         """Read a link definition and put it into a more easily digestible format"""
-        link = {}
+        link: dict[str, Any] = {}
         for category, definition in value.items():
             if category in ("From", "To"):
                 link[category] = DataType(definition)
@@ -556,8 +603,13 @@ class PodioConfigReader:
 
     @classmethod
     def parse_model(
-        cls, model_dict, package_name, upstream_edm=None, parent_path=None, ignore_extracode=False
-    ):
+        cls,
+        model_dict: dict[str, Any],
+        package_name: str,
+        upstream_edm: DataModel | None = None,
+        parent_path: str | None = None,
+        ignore_extracode: bool = False,
+    ) -> DataModel:
         """Parse a model from the dictionary, e.g. read from a yaml file."""
 
         try:
@@ -575,27 +627,27 @@ class PodioConfigReader:
                 f"schema_version has to be convertible to int (is {model_dict['schema_version']})"
             )
 
-        components = {}
+        components: dict[str, Any] = {}
         if "components" in model_dict:
             for klassname, value in model_dict["components"].items():
                 components[klassname] = cls._read_component(value, parent_path, ignore_extracode)
 
-        datatypes = {}
+        datatypes: dict[str, Any] = {}
         if "datatypes" in model_dict:
             for klassname, value in model_dict["datatypes"].items():
                 datatypes[klassname] = cls._read_datatype(value, parent_path, ignore_extracode)
 
-        interfaces = {}
+        interfaces: dict[str, Any] = {}
         if "interfaces" in model_dict:
             for klassname, value in model_dict["interfaces"].items():
                 interfaces[klassname] = cls._read_interface(value)
 
-        links = {}
+        links: dict[str, Any] = {}
         if "links" in model_dict:
             for klassname, value in model_dict["links"].items():
                 links[klassname] = cls._read_link(value)
 
-        options = copy.deepcopy(cls.options)
+        options: dict[str, Any] = copy.deepcopy(cls.options)
         if "options" in model_dict:
             for option, value in model_dict["options"].items():
                 options[option] = value
@@ -613,7 +665,13 @@ class PodioConfigReader:
         return datamodel
 
     @classmethod
-    def read(cls, yamlfile, package_name, upstream_edm=None, ignore_extracode=False):
+    def read(
+        cls,
+        yamlfile: str,
+        package_name: str,
+        upstream_edm: DataModel | None = None,
+        ignore_extracode: bool = False,
+    ) -> DataModel:
         """Read the datamodel definition from the yamlfile."""
         with open(yamlfile, "r", encoding="utf-8") as stream:
             content = yaml.load(stream, yaml.SafeLoader)

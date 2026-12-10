@@ -1,3 +1,41 @@
 [tool.black]
 line-length = 99
 target-version = ["py310"]
+
+[tool.mypy]
+python_version = "3.10"
+mypy_path = "python"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = [
+    "podio_class_generator",
+    "podio_schema_evolution",
+    "podio_gen.*",
+    "podio.*",
+]
+disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = [
+    "podio_gen.test_ClassDefinitionValidator",
+    "podio_gen.test_DataModelJSONEncoder",
+    "podio_gen.test_MemberParser",
+    "podio_gen.test_MemberVariable",
+    "podio_gen.test_schema_evolution",
+    "podio.test_CodeGen",
+    "podio.test_Frame",
+    "podio.test_LinkCollection",
+    "podio.test_LinkNavigator",
+    "podio.test_Pythonizations",
+    "podio.test_Reader",
+    "podio.test_ReaderRoot",
+    "podio.test_ReaderSio",
+    "podio.test_strace",
+    "podio.test_utils",
+    "podio.test_version",
+]
+disallow_untyped_defs = false

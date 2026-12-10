@@ -1,10 +1,28 @@
 #!/usr/bin/env python3
 """Unit tests for podio readers"""
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+import unittest
+
 from podio.version import build_version
 
+if TYPE_CHECKING:
+    from podio.base_reader import BaseReaderMixin
 
-class ReaderTestCaseMixin:
+    class _ReaderMixinBase(unittest.TestCase):
+        """Typing helper base for reader test mixins."""
+
+        reader: BaseReaderMixin
+
+else:
+
+    class _ReaderMixinBase:  # pylint: disable=too-few-public-methods
+        """Runtime helper base for reader test mixins."""
+
+
+class ReaderTestCaseMixin(_ReaderMixinBase):
     """Common unittests for readers.
 
     Inheriting actual test cases have to inherit from this and unittest.TestCase.
@@ -108,7 +126,7 @@ class ReaderTestCaseMixin:
                 pass
 
 
-class LegacyReaderTestCaseMixin:
+class LegacyReaderTestCaseMixin(_ReaderMixinBase):
     """Common test cases for the legacy readers python bindings.
 
     These tests assume that input files are produced with the write_test.h header

@@ -1,7 +1,12 @@
 """Pythonize subscript operation for collections"""
 
+from __future__ import annotations
+
+from typing import Any
 import warnings
+
 import cppyy
+
 from .utils.pythonizer import Pythonizer
 
 warnings.warn(
@@ -17,7 +22,7 @@ class CollectionSubscriptPythonizer(Pythonizer):
     """Bound-check `__getitem__` for classes derived from `podio.CollectionBase`"""
 
     @classmethod
-    def priority(cls):
+    def priority(cls) -> int:
         """
         No special requirements for order of applying
 
@@ -27,7 +32,7 @@ class CollectionSubscriptPythonizer(Pythonizer):
         return 50
 
     @classmethod
-    def filter(cls, class_, name):  # noqa: A003
+    def filter(cls, class_: type[Any], name: str) -> bool:  # noqa: A003
         """
         Filters-out classes non derived from `podio.CollectionBase`.
 
@@ -41,7 +46,7 @@ class CollectionSubscriptPythonizer(Pythonizer):
         return issubclass(class_, cppyy.gbl.podio.CollectionBase)
 
     @classmethod
-    def modify(cls, class_, name):
+    def modify(cls, class_: type[Any], name: str) -> None:
         """
         Raise an `IndexError` exception if an index is invalid.
         The `__getitem__` will return immutable datatype objects instead of the mutable ones.
@@ -51,7 +56,7 @@ class CollectionSubscriptPythonizer(Pythonizer):
             name (str): Name of the class.
         """
 
-        def get_item(self, i):
+        def get_item(self: Any, i: int) -> Any:
             try:
                 return self.at(i)
             except cppyy.gbl.std.out_of_range:
