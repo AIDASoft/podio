@@ -114,8 +114,9 @@ class FrameTest(unittest.TestCase):
             hits.create()
         hits = Frame().put(hits, "hits")
         gc.collect()
-        _ = [Frame().put(ExampleHitCollection(), "hits") for _ in range(10)]
         self.assertEqual(len(hits), 3)
+
+        _ = [Frame().put(ExampleHitCollection(), "hits") for _ in range(10)]
 
     def test_frame_put_collection_collision(self):
         """Check that creating a name collision raises the expected exception"""
@@ -277,6 +278,7 @@ class FrameReadTest(unittest.TestCase):
 
         mc_particles = frames[0].get("mcparticles")
         gc.collect()
-        _ = [frames[i].get("mcparticles") for i in range(1, 5)]
         self.assertEqual(len(mc_particles), 10)
         self.assertEqual(len(mc_particles[0].daughters()), 4)
+
+        _ = [frames[i].get("mcparticles") for i in range(1, 5)]
