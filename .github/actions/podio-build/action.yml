@@ -74,12 +74,11 @@ runs:
   steps:
     # Testing https://github.com/cvmfs-contrib/github-action-cvmfs/pull/61 to
     # persist the CVMFS cache via the GitHub Actions cache
-    - uses: tmadlener/github-action-cvmfs@fef32102e43f5f748543083371a065b3d7c9bdcf # cache-cvmfs-cache (rebased)
+    - uses: tmadlener/github-action-cvmfs@4d137842e4d0bb80407c47b45c68e203694ba284 # cache-cvmfs-cache (rebased)
       with:
         actions_cache: 'true'
-        # The default ($HOME/.cvmfs-cache) is not traversable for the cvmfs user
-        # on ubuntu-26.04 runners
-        cvmfs_cache_base: /opt/cvmfs-cache
+        # Jobs using the same view access (mostly) the same content
+        actions_cache_key: ${{ inputs.release-platform }}${{ inputs.view-path }}-${{ inputs.container }}
         cvmfs_debuglog: /tmp/cvmfs-@fqrn@.log
         cvmfs_repositories: sft.cern.ch,sw-nightlies.hsf.org,sw.hsf.org,sft-nightlies.cern.ch
     - name: CVMFS diagnostics (pre)
