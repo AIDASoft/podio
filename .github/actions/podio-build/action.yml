@@ -77,6 +77,9 @@ runs:
     - uses: tmadlener/github-action-cvmfs@fef32102e43f5f748543083371a065b3d7c9bdcf # cache-cvmfs-cache (rebased)
       with:
         actions_cache: 'true'
+        # The default ($HOME/.cvmfs-cache) is not traversable for the cvmfs user
+        # on ubuntu-26.04 runners
+        cvmfs_cache_base: /opt/cvmfs-cache
         cvmfs_debuglog: /tmp/cvmfs-@fqrn@.log
         cvmfs_repositories: sft.cern.ch,sw-nightlies.hsf.org,sw.hsf.org,sft-nightlies.cern.ch
     - name: CVMFS diagnostics (pre)
