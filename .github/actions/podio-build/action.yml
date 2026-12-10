@@ -75,7 +75,7 @@ runs:
     - uses: cvmfs-contrib/github-action-cvmfs@d705955b32075b4b0178f3a0160b6fe527483cf8 # v5.7
       with:
         cvmfs_debuglog: /tmp/cvmfs-@fqrn@.log
-        cvmfs_repositories: sft.cern.ch,sw-nightlies.hsf.org,sw.hsf.org,sft-nigthlies.cern.ch
+        cvmfs_repositories: sft.cern.ch,sw-nightlies.hsf.org,sw.hsf.org,sft-nightlies.cern.ch
     - name: CVMFS diagnostics (pre)
       if: always()
       shell: bash
@@ -153,8 +153,20 @@ runs:
         cvmfs_talk -i sft.cern.ch proxy info
         cvmfs_talk -i sft.cern.ch internal affairs
         journalctl --no-pager | grep -i cvmfs | tail -100
+    # The debug logs are written by the (root-owned) cvmfs client, so they have
+    # to be copied and made readable before they can be uploaded
+    - name: Collect CVMFS debug logs
+      id: cvmfs-logs
+      if: always()
+      shell: bash
+      run: |
+        mkdir -p ${{ runner.temp }}/cvmfs-logs
+        sudo cp /tmp/cvmfs-*.log ${{ runner.temp }}/cvmfs-logs/ || true
+        sudo chown -R $(id -u):$(id -g) ${{ runner.temp }}/cvmfs-logs
+        name=$(printf "%s" "cvmfs-debug-logs-${{ github.job }}-${{ inputs.release-platform }}-${{ inputs.view-path }}-${{ inputs.container }}" | tr -c 'A-Za-z0-9._-' '_')
+        echo "name=${name}" >> $GITHUB_OUTPUT
     - uses: actions/upload-artifact@v4
       if: always()
       with:
-        name: cvmfs-debug-logs
-        path: /tmp/cvmfs-*.log
+        name: ${{ steps.cvmfs-logs.outputs.name }}
+        path: ${{ runner.temp }}/cvmfs-logs/
