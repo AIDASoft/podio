@@ -72,8 +72,11 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: cvmfs-contrib/github-action-cvmfs@d705955b32075b4b0178f3a0160b6fe527483cf8 # v5.7
+    # Testing https://github.com/cvmfs-contrib/github-action-cvmfs/pull/61 to
+    # persist the CVMFS cache via the GitHub Actions cache
+    - uses: tmadlener/github-action-cvmfs@fef32102e43f5f748543083371a065b3d7c9bdcf # cache-cvmfs-cache (rebased)
       with:
+        actions_cache: 'true'
         cvmfs_debuglog: /tmp/cvmfs-@fqrn@.log
         cvmfs_repositories: sft.cern.ch,sw-nightlies.hsf.org,sw.hsf.org,sft-nightlies.cern.ch
     - name: CVMFS diagnostics (pre)
