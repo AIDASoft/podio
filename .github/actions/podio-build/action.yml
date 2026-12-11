@@ -74,7 +74,7 @@ runs:
   steps:
     # Testing https://github.com/cvmfs-contrib/github-action-cvmfs/pull/61 to
     # persist the CVMFS cache via the GitHub Actions cache
-    - uses: tmadlener/github-action-cvmfs@d83e217e312bc1aa4cd5230c6503e58ad631f248 # cache-cvmfs-cache (rebased)
+    - uses: tmadlener/github-action-cvmfs@2c3f1b99a61a2684dd19e88f6720819a375d2a50 # cache-cvmfs-cache (rebased)
       with:
         actions_cache: 'true'
         # Jobs using the same view access (mostly) the same content
