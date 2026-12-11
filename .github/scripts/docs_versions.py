@@ -9,16 +9,21 @@ all tags). This script scans these directories and (re)generates
   switcher in doc/_static/version_switcher.js
 - index.html: The landing page that redirects to the latest release and lists
   all available versions
+- latest/: An alias for the latest release. It contains a small redirect page
+  for every page of the latest release, so that e.g. latest/examples.html
+  always leads to the corresponding page of the latest release
 """
 
 import argparse
 import html
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
 DEV_VERSION = "master"
+LATEST_ALIAS = "latest"
 TAG_RE = re.compile(r"^v(\d+)-(\d+)(?:-(\d+))?$")
 
 INDEX_TEMPLATE = """<!DOCTYPE html>
@@ -45,6 +50,29 @@ INDEX_TEMPLATE = """<!DOCTYPE html>
 </html>
 """
 
+REDIRECT_TEMPLATE = """<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Redirecting to PODIO {version} documentation</title>
+    <link rel="canonical" href="{canonical}">
+    <meta name="robots" content="noindex">
+    <script>
+      window.location.replace({target_js} + window.location.search + window.location.hash);
+    </script>
+    <meta http-equiv="refresh" content="0; url={target}">
+  </head>
+  <body>
+    <p>Redirecting to the documentation for {version}:
+      <a href="{target}">{target}</a>.</p>
+  </body>
+</html>
+"""
+# Files that are copied as they are into the alias, rather than being redirected
+# to. objects.inv makes the alias usable as intersphinx target. The links in
+# there are relative to the alias, so they point to the redirect pages
+ALIAS_COPY_FILES = ("objects.inv",)
+
 
 def tag_key(name):
     """Sort key for a tag name, e.g. v01-04-01 -> (1, 4, 1)"""
@@ -65,7 +93,7 @@ def find_versions(site_dir):
     candidates = [
         entry.name
         for entry in site_dir.iterdir()
-        if entry.is_dir() and (entry / "index.html").is_file()
+        if entry.is_dir() and entry.name != LATEST_ALIAS and (entry / "index.html").is_file()
     ]
     ignored = sorted(name for name in candidates if name != DEV_VERSION and not TAG_RE.match(name))
     for name in ignored:
@@ -117,8 +145,40 @@ def build_index(versions, base_url):
     )
 
 
+def build_redirect(version, page_path, base_url):
+    """Build a page that redirects to page_path (relative to the version
+    directory) in the given version, from the same path in the alias directory
+    """
+    depth = len(page_path.parts)
+    target = "../" * depth + f"{version}/{page_path.as_posix()}"
+    # Prevent the target from closing the script tag
+    target_js = json.dumps(target).replace("<", "\\u003c")
+    return REDIRECT_TEMPLATE.format(
+        version=html.escape(version),
+        target=html.escape(target),
+        target_js=target_js,
+        canonical=html.escape(f"{base_url}{version}/{page_path.as_posix()}"),
+    )
+
+
+def build_latest_alias(site_dir, version, base_url):
+    """(Re)create the alias directory with redirects to all pages of version"""
+    alias_dir = site_dir / LATEST_ALIAS
+    if alias_dir.exists():
+        shutil.rmtree(alias_dir)
+    version_dir = site_dir / version
+    for page in sorted(version_dir.rglob("*.html")):
+        page_path = page.relative_to(version_dir)
+        alias_page = alias_dir / page_path
+        alias_page.parent.mkdir(parents=True, exist_ok=True)
+        alias_page.write_text(build_redirect(version, page_path, base_url), encoding="utf-8")
+    for name in ALIAS_COPY_FILES:
+        if (version_dir / name).is_file():
+            shutil.copy2(version_dir / name, alias_dir / name)
+
+
 def main():
-    """Regenerate switcher.json and index.html in the site directory"""
+    """Regenerate switcher.json, index.html and the latest alias in the site directory"""
     parser = argparse.ArgumentParser(
         description="Regenerate the version index of the published documentation"
     )
@@ -139,6 +199,9 @@ def main():
         build_switcher(versions, base_url), encoding="utf-8"
     )
     (args.site_dir / "index.html").write_text(build_index(versions, base_url), encoding="utf-8")
+    latest = latest_tag(versions) or DEV_VERSION
+    build_latest_alias(args.site_dir, latest, base_url)
+    print(f"Pointed '{LATEST_ALIAS}' to {latest}")
     return 0
 
 
