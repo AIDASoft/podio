@@ -89,7 +89,7 @@ jobs:
             mkdir -p "${TARGET_DIR}"
             tar -xf ../doc_artifact/artifact.tar --directory "${TARGET_DIR}"
             python3 ../src/.github/scripts/docs_versions.py . "${base_url}"
-            git add --all "${TARGET_DIR}" switcher.json index.html
+            git add --all "${TARGET_DIR}" switcher.json index.html latest
             echo "::endgroup::"
 
             site_size=$(du -sb --exclude=.git . | cut -f1)
