@@ -74,11 +74,14 @@ runs:
   steps:
     # Testing https://github.com/cvmfs-contrib/github-action-cvmfs/pull/61 to
     # persist the CVMFS cache via the GitHub Actions cache
-    - uses: tmadlener/github-action-cvmfs@dae2b9425a448ff995d292b11b9f2ff2e895bcee # cache-cvmfs-cache (rebased)
+    - uses: tmadlener/github-action-cvmfs@8d93cded7f1cdf67d86330c89b1f074e754eaba4 # cache-cvmfs-cache (rebased)
       with:
         actions_cache: 'true'
         # Jobs using the same view access (mostly) the same content
         actions_cache_key: ${{ inputs.release-platform }}${{ inputs.view-path }}-${{ inputs.container }}
+        # Keep the caches small enough to fit one per view into the overall
+        # cache quota of the repository
+        actions_cache_max_size: 500
         cvmfs_debuglog: /tmp/cvmfs-@fqrn@.log
         cvmfs_repositories: sft.cern.ch,sw-nightlies.hsf.org,sw.hsf.org,sft-nightlies.cern.ch
     - name: CVMFS diagnostics (pre)
