@@ -96,6 +96,19 @@ Mutable{{ class.bare_type }} {{ collection_type }}::create() {
   return Mutable{{ class.bare_type }}(podio::utils::MaybeSharedPtr(obj));
 }
 
+Mutable{{ class.bare_type }} {{ collection_type }}::create(const {{ class.bare_type }}& object) {
+  if (m_isSubsetColl) {
+    throw std::logic_error("Cannot create new elements on a subset collection");
+  }
+  if (!object.isAvailable()) {
+    throw std::invalid_argument("Cannot create an element from an unavailable object");
+  }
+
+  auto copy = object.clone();
+  push_back(copy);
+  return copy;
+}
+
 void {{ collection_type }}::clear() {
   m_storage.clear(m_isSubsetColl);
   m_isPrepared = false;

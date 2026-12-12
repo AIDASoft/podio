@@ -29,6 +29,7 @@
 #include <mutex>
 #include <memory>
 #include <cstddef>
+#include <utility>
 
 namespace podio {
   struct RelationNames;
@@ -97,11 +98,17 @@ public:
   /// Does not invalidate iterators.
   Mutable{{ class.bare_type }} create();
 
+  /// Append a mutable copy of an existing object, preserving its relations.
+  /// The copy is owned by this collection and gets its own object ID.
+  /// Throws if this is a subset collection or the source object is unavailable.
+  Mutable{{ class.bare_type }} create(const {{ class.bare_type }}& object);
+
   /// Append a new object to the collection, and return this object.
   /// Initialized with the parameters given.
   /// Does not invalidate iterators.
   template<typename... Args>
-  Mutable{{ class.bare_type }} create(Args&&... args);
+  Mutable{{ class.bare_type }} create(Args&&... args)
+    requires requires { {{ class.bare_type }}Data{std::forward<Args>(args)...}; };
 
   /// number of elements in the collection
   std::size_t size() const final;
@@ -232,7 +239,9 @@ private:
 std::ostream& operator<<(std::ostream& o, const {{ class.bare_type }}Collection& v);
 
 template<typename... Args>
-Mutable{{ class.bare_type }} {{ class.bare_type }}Collection::create(Args&&... args) {
+Mutable{{ class.bare_type }} {{ class.bare_type }}Collection::create(Args&&... args)
+  requires requires { {{ class.bare_type }}Data{std::forward<Args>(args)...}; }
+{
   if (m_isSubsetColl) {
     throw std::logic_error("Cannot create new elements on a subset collection");
   }
