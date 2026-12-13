@@ -4,6 +4,7 @@
 import os
 
 SKIP_SIO_TESTS = os.environ.get("SKIP_SIO_TESTS", "1") == "1"
+SKIP_ARROW_TESTS = os.environ.get("SKIP_ARROW_TESTS", "1") == "1"
 
 
 def get_legacy_input(filename):
