@@ -176,7 +176,8 @@ events = reader.get(category)
 
 Here, `filename` can be a string or a list of strings, allowing you to read
 multiple files at once. The function will automatically select the correct reader
-depending on the format of the first file.
+depending on the format of the first file. Arrow/Parquet inputs are `.podio_parquet`
+directories, and only one of them can be read at a time.
 Alternatively, instantiate backend-specific readers explicitly:
 
 ```python
