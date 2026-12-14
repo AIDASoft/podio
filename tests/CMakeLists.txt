@@ -24,6 +24,7 @@ if (nlohmann_json_FOUND)
   message(STATUS "Found compatible version of JSON library, will add JSON support to test datamodel")
   target_compile_definitions(TestDataModel PUBLIC PODIO_JSON_OUTPUT)
   target_link_libraries(TestDataModel PUBLIC nlohmann_json::nlohmann_json)
+  PODIO_ADD_TEST_INCLUDE_DIRS(nlohmann_json::nlohmann_json nlohmann)
 endif()
 
 PODIO_ADD_ROOT_IO_DICT(TestDataModelDict TestDataModel "${headers}" src/selection.xml)

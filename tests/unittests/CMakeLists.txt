@@ -100,7 +100,7 @@ else()
       WORKING_DIRECTORY ${CMAKE_CURRENT_LIST_DIR}
       TEST_PREFIX "UT_" # make it possible to filter easily with -R ^UT
       TEST_SPEC ${filter_tests} # discover only tests that are known to not fail
-      DL_PATHS ${PROJECT_BINARY_DIR}/src:$ENV{LD_LIBRARY_PATH} # make sure the built libpodio is found when discovering tests
+      DL_PATHS ${PODIO_TEST_LD_LIBRARY_PATH} # the build tree is covered by the RPATH
         PROPERTIES
         ENVIRONMENT
         PODIO_SIOBLOCK_PATH=${PROJECT_BINARY_DIR}/tests
@@ -109,7 +109,7 @@ else()
         ENVIRONMENT
         ROOT_LIBRARY_PATH=${PROJECT_BINARY_DIR}/tests
         ENVIRONMENT
-        LD_LIBRARY_PATH=${CMAKE_CURRENT_BINARY_DIR}:${PROJECT_BINARY_DIR}/src:${PROJECT_BINARY_DIR}/tests:$<$<TARGET_EXISTS:ROOT::Tree>:$<TARGET_FILE_DIR:ROOT::Tree>>:$<$<TARGET_EXISTS:SIO::sio>:$<TARGET_FILE_DIR:SIO::sio>>:$ENV{LD_LIBRARY_PATH}
+        LD_LIBRARY_PATH=${PROJECT_BINARY_DIR}/src:${PROJECT_BINARY_DIR}/tests:${PODIO_TEST_LD_LIBRARY_PATH}
       ENVIRONMENT
       LSAN_OPTIONS=suppressions=${PROJECT_SOURCE_DIR}/tests/lsan_suppressions.txt
       ENVIRONMENT
