@@ -107,6 +107,10 @@ std::ostream& operator<<(std::ostream& o, const {{ class.bare_type }}Collection&
 {%- endfor -%}" << '\n';
 
   for (const auto&& el : v) {
+    if (!el.isAvailable()) {
+      o << std::setw({{ col_width }}) << "[not available]" << std::endl;
+      continue;
+    }
     o << std::scientific << std::showpos << std::setw({{ col_width }}) << el.id() << " "
 {% for member in members %}
 {% if not member.is_array %}
