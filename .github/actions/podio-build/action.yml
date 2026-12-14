@@ -72,12 +72,38 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: cvmfs-contrib/github-action-cvmfs@d705955b32075b4b0178f3a0160b6fe527483cf8 # v5.7
+    # Testing https://github.com/cvmfs-contrib/github-action-cvmfs/pull/61 to
+    # persist the CVMFS cache via the GitHub Actions cache
+    - uses: tmadlener/github-action-cvmfs@2c3f1b99a61a2684dd19e88f6720819a375d2a50 # cache-cvmfs-cache (rebased)
+      with:
+        actions_cache: 'true'
+        # Jobs using the same view access (mostly) the same content
+        actions_cache_key: ${{ inputs.release-platform }}${{ inputs.view-path }}-${{ inputs.container }}
+        # Keep the caches small enough to fit one per view into the overall
+        # cache quota of the repository
+        actions_cache_max_size: 500
+        cvmfs_debuglog: /tmp/cvmfs-@fqrn@.log
+        cvmfs_repositories: sft.cern.ch,sw-nightlies.hsf.org,sw.hsf.org,sft-nightlies.cern.ch
+    - name: CVMFS diagnostics (pre)
+      if: always()
+      shell: bash
+      run: |
+        set +e  # diagnostics only, never fail the job
+        cat /etc/cvmfs/default.local
+        cvmfs_config showconfig sft.cern.ch | grep -E 'PROXY|SERVER_URL|TIMEOUT|RETRIES|GEOAPI|CACHE|QUOTA'
+        time cvmfs_config probe
+        cvmfs_config stat -v sft.cern.ch
+        sudo cvmfs_talk -i sft.cern.ch host info
+        sudo cvmfs_talk -i sft.cern.ch proxy info
+        sudo cvmfs_talk -i sft.cern.ch internal affairs
+        sudo journalctl --no-pager | grep -i cvmfs | tail -100
     # This caches <workspace>/build/ExternalData, so it only works if podio is
     # checked out directly into the workspace
     - uses: key4hep/key4hep-actions/cache-external-data@main
       if: inputs.source-dir == '.'
-    - uses: aidasoft/run-lcg-view@d8db17c61216548c9192889942d46ff2d7c3a3b6 # v6
+    # Testing https://github.com/AIDASoft/run-lcg-view/pull/24 to only save the
+    # ccache for non pull request events
+    - uses: tmadlener/run-lcg-view@bae9832ca727520d31e77c27bed323a6e1010357 # ccache-save-control
       with:
         release-platform: ${{ inputs.release-platform }}
         view-path: ${{ inputs.view-path }}
@@ -126,3 +152,33 @@ runs:
             cd ${WORKSPACE_DIR}
             ${{ inputs.post-install }}
           fi
+    - name: CVMFS diagnostics (post)
+      if: always()
+      shell: bash
+      run: |
+        set +e  # diagnostics only, never fail the job
+        cat /etc/cvmfs/default.local
+        cvmfs_config showconfig sft.cern.ch | grep -E 'PROXY|SERVER_URL|TIMEOUT|RETRIES|GEOAPI|CACHE|QUOTA'
+        time cvmfs_config probe
+        cvmfs_config stat -v sft.cern.ch
+        sudo cvmfs_talk -i sft.cern.ch host info
+        sudo cvmfs_talk -i sft.cern.ch proxy info
+        sudo cvmfs_talk -i sft.cern.ch internal affairs
+        sudo journalctl --no-pager | grep -i cvmfs | tail -100
+    # The debug logs are written by the (root-owned) cvmfs client, so they have
+    # to be copied and made readable before they can be uploaded
+    - name: Collect CVMFS debug logs
+      id: cvmfs-logs
+      if: always()
+      shell: bash
+      run: |
+        mkdir -p ${{ runner.temp }}/cvmfs-logs
+        sudo cp /tmp/cvmfs-*.log ${{ runner.temp }}/cvmfs-logs/ || true
+        sudo chown -R $(id -u):$(id -g) ${{ runner.temp }}/cvmfs-logs
+        name=$(printf "%s" "cvmfs-debug-logs-${{ github.job }}-${{ inputs.release-platform }}-${{ inputs.view-path }}-${{ inputs.container }}" | tr -c 'A-Za-z0-9._-' '_')
+        echo "name=${name}" >> $GITHUB_OUTPUT
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: ${{ steps.cvmfs-logs.outputs.name }}
+        path: ${{ runner.temp }}/cvmfs-logs/
