@@ -48,3 +48,10 @@ assert len(reader.get("metadata")) == 2, "Expected one metadata frame per input"
 reader = merge(input_files, "merged_frame_none.podio_parquet", "none")
 assert len(reader.get("events")) == 40, "Expected 40 events in the merged output"
 assert "metadata" not in reader.categories, "Expected no metadata category"
+
+# Directories without the suffix are detected as well, as in get_reader
+copy_input("example_frame.podio_parquet", "example_frame_no_suffix")
+copy_input("example_frame.podio_parquet", "example_frame_no_suffix_copy")
+input_files = ["example_frame_no_suffix", "example_frame_no_suffix_copy"]
+reader = merge(input_files, "merged_no_suffix.podio_parquet", "first")
+assert len(reader.get("events")) == 20, "Expected 20 events in the merged output"

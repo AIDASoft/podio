@@ -101,7 +101,7 @@ elif first.endswith(".sio"):
     from podio import sio_io  # pylint: disable=wrong-import-position # noqa: E402
 
     merge_frame_by_frame([reading.get_reader(args.files)], sio_io.Writer(args.output_file))
-elif os.path.normpath(first).endswith(".podio_parquet"):
+elif reading._is_arrow_directory(first):  # pylint: disable=protected-access
     from podio import arrow_io  # pylint: disable=wrong-import-position # noqa: E402
 
     # The Arrow reader can only read one directory at a time, so use one reader
