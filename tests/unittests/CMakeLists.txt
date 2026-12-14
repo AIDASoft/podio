@@ -47,6 +47,7 @@ endif()
 target_include_directories(unittest_podio PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(unittest_podio PUBLIC TestDataModel ExtensionDataModel InterfaceExtensionDataModel PRIVATE Catch2::Catch2WithMain Threads::Threads podio::podioIO)
 if (ENABLE_ROOT)
+  target_sources(unittest_podio PRIVATE unittest_root.cpp)
   target_link_libraries(unittest_podio PRIVATE podio::podioRootIO)
 endif()
 # Catch2 TEST_CASE/SECTION macros expand __COUNTER__ at the call site in user
@@ -54,10 +55,11 @@ endif()
 # suppress this warning, present with Clang 22
 target_compile_options(unittest_podio PRIVATE -Wno-c2y-extensions)
 if (ENABLE_SIO)
+  target_sources(unittest_podio PRIVATE unittest_sio.cpp)
   target_link_libraries(unittest_podio PRIVATE podio::podioSioIO)
 endif()
 if (ENABLE_ARROW)
-  target_sources(unittest_podio PRIVATE test_arrow_converter.cpp)
+  target_sources(unittest_podio PRIVATE test_arrow_converter.cpp unittest_arrow.cpp)
   target_link_libraries(unittest_podio PRIVATE podio::podioArrow ${PODIO_ARROW_TARGET})
   add_dependencies(unittest_podio
     TestDataModelPodioArrow
