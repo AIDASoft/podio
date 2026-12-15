@@ -61,7 +61,9 @@ jobs:
               -DUSE_EXTERNAL_CATCH2=ON \
               -G Ninja
             cmake --build edm4hep/build -- -k0
-            ctest --test-dir edm4hep/build --output-on-failure
+            # EDM4hep does not need any of the pytest plugins that are available
+            # in the view, and importing all of them reads many files from CVMFS
+            PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 ctest --test-dir edm4hep/build --output-on-failure
             echo "::endgroup::"
 
   edm4eic:
