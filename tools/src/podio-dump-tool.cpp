@@ -209,35 +209,42 @@ void getParameterOverview(const podio::Frame& frame,
 
 /// Print the relations that point to collections that are not stored in the
 /// Frame, since these cannot be resolved
-void printUnresolvedRelations(const podio::Frame& frame, const std::vector<std::string>& collNames) {
+void printUnresolvedRelations(const std::vector<std::string>& collNames,
+                              const std::vector<const podio::CollectionBase*>& colls) {
   std::vector<uint32_t> frameIDs;
-  frameIDs.reserve(collNames.size());
-  for (const auto& name : collNames) {
-    frameIDs.push_back(frame.get(name)->getID());
+  frameIDs.reserve(colls.size());
+  for (const auto* coll : colls) {
+    frameIDs.push_back(coll->getID());
   }
   std::ranges::sort(frameIDs);
 
-  // (collection, relation, target collection ID) -> number of references
-  std::map<std::tuple<std::string, std::string, uint32_t>, size_t> unresolved;
-  for (const auto& name : collNames) {
+  // (collection index, relation index, target collection ID) -> number of references
+  std::map<std::tuple<size_t, size_t, uint32_t>, size_t> unresolved;
+  for (size_t iColl = 0; iColl < colls.size(); ++iColl) {
     // Only reading the stored references, the collection is not modified
-    auto* coll = const_cast<podio::CollectionBase*>(frame.get(name));
-    const auto buffers = coll->getBuffers();
+    const auto buffers = const_cast<podio::CollectionBase*>(colls[iColl])->getBuffers();
     if (!buffers.references) {
       continue;
     }
-    const auto& relNames = podio::DatamodelRegistry::instance().getRelationNames(coll->getValueTypeName()).relations;
     for (size_t iRel = 0; iRel < buffers.references->size(); ++iRel) {
+      // Consecutive references usually point to the same collection, so only
+      // look up the target collection when it changes
+      std::optional<uint32_t> lastID;
+      size_t* lastCount = nullptr;
       for (const auto& id : *(*buffers.references)[iRel]) {
         // Negative indices are used for unset relations
-        if (id.index < 0 || std::ranges::binary_search(frameIDs, id.collectionID)) {
+        if (id.index < 0) {
           continue;
         }
-        auto collName = coll->isSubsetCollection() ? name + " (s)" : name;
-        auto relName = coll->isSubsetCollection()
-            ? std::string("-")
-            : (iRel < relNames.size() ? std::string(relNames[iRel]) : std::to_string(iRel));
-        unresolved[{std::move(collName), std::move(relName), id.collectionID}]++;
+        if (id.collectionID != lastID) {
+          lastID = id.collectionID;
+          lastCount = std::ranges::binary_search(frameIDs, id.collectionID)
+              ? nullptr
+              : &unresolved[{iColl, iRel, id.collectionID}];
+        }
+        if (lastCount) {
+          ++*lastCount;
+        }
       }
     }
   }
@@ -249,8 +256,17 @@ void printUnresolvedRelations(const podio::Frame& frame, const std::vector<std::
   std::vector<std::tuple<std::string, std::string, std::string, size_t>> rows;
   rows.reserve(unresolved.size());
   for (const auto& [key, count] : unresolved) {
-    const auto& [collName, relName, targetID] = key;
-    rows.emplace_back(collName, relName, fmt::format("{:0>8x}", targetID), count);
+    const auto& [iColl, iRel, targetID] = key;
+    const auto* coll = colls[iColl];
+    std::string collName = collNames[iColl];
+    std::string relName = "-";
+    if (coll->isSubsetCollection()) {
+      collName += " (s)";
+    } else {
+      const auto& relNames = podio::DatamodelRegistry::instance().getRelationNames(coll->getValueTypeName()).relations;
+      relName = iRel < relNames.size() ? std::string(relNames[iRel]) : std::to_string(iRel);
+    }
+    rows.emplace_back(std::move(collName), std::move(relName), fmt::format("{:0>8x}", targetID), count);
   }
   fmt::println("\nRelations to collections not stored in this Frame:");
   printTable(rows, {"Collection", "Relation", "Target ID", "References"});
@@ -258,13 +274,16 @@ void printUnresolvedRelations(const podio::Frame& frame, const std::vector<std::
 
 void printFrameOverview(const podio::Frame& frame, const std::optional<std::map<std::string, SizeStats>>& stats = {}) {
   fmt::println("Collections:");
-  const auto collNames = frame.getAvailableCollections();
+  const auto collNames = podio::utils::sortAlphabeticaly(frame.getAvailableCollections());
 
   std::vector<std::tuple<std::string, std::string_view, size_t, std::string, std::string>> rows;
   rows.reserve(collNames.size());
+  std::vector<const podio::CollectionBase*> colls;
+  colls.reserve(collNames.size());
 
-  for (const auto& name : podio::utils::sortAlphabeticaly(collNames)) {
+  for (const auto& name : collNames) {
     const auto coll = frame.get(name);
+    colls.push_back(coll);
     auto nameWithCollInfo = fmt::format("{}{}", name, coll->isSubsetCollection() ? " (s)" : "");
     std::string statsStr;
     if (stats) {
@@ -277,7 +296,7 @@ void printFrameOverview(const podio::Frame& frame, const std::optional<std::map<
   printTable(
       rows,
       {"Name (s = subset collection)", "ValueType", "Size", "ID", stats ? "Bytes on disk (compression factor)" : ""});
-  printUnresolvedRelations(frame, collNames);
+  printUnresolvedRelations(collNames, colls);
 
   fmt::println("\nParameters:");
   std::vector<std::tuple<std::string, std::string_view, size_t>> paramRows{};
