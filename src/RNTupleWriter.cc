@@ -35,7 +35,10 @@ namespace podio {
 class GenericParameters;
 
 RNTupleWriter::RNTupleWriter(const std::string& filename, const ROOTWriteOptions& options) :
-    m_options(RNTupleWriteOptions{}), m_file(new TFile(filename.c_str(), "RECREATE", "data file")) {
+    m_options(RNTupleWriteOptions{}), m_file(TFile::Open(filename.c_str(), "RECREATE", "data file")) {
+  if (!m_file || m_file->IsZombie()) {
+    throw std::runtime_error("Could not open file '" + filename + "' for writing");
+  }
   if (options.compressionSettings.has_value()) {
     m_options.SetCompression(options.compressionSettings.value());
   }

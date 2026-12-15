@@ -1450,6 +1450,16 @@ TEST_CASE("Missing files", "[basics]") {
     auto root_frame_reader = podio::ROOTReader();
     REQUIRE_THROWS_AS(root_frame_reader.openFile("NonExistentFile.root"), std::runtime_error);
   }
+
+  SECTION("ROOT writers") {
+    REQUIRE_THROWS_AS(podio::ROOTWriter("NonExistentDir/file.root"), std::runtime_error);
+  }
+#endif
+
+#if PODIO_ENABLE_RNTUPLE
+  SECTION("RNTuple writers") {
+    REQUIRE_THROWS_AS(podio::RNTupleWriter("NonExistentDir/file.root"), std::runtime_error);
+  }
 #endif
 
 #if PODIO_ENABLE_SIO
