@@ -94,7 +94,11 @@ runs:
           fi
 
           echo "::group::Configure podio"
-          cmake --preset ${{ inputs.preset }} \
+          # The tests inherit the LD_LIBRARY_PATH at configure time. Limit that
+          # to what they need to avoid ROOT scanning the whole view on CVMFS
+          TEST_LD_LIBRARY_PATH=$(.github/actions/podio-build/test-ld-library-path.sh)
+          echo "LD_LIBRARY_PATH for configuring (and testing): ${TEST_LD_LIBRARY_PATH}"
+          LD_LIBRARY_PATH=${TEST_LD_LIBRARY_PATH} cmake --preset ${{ inputs.preset }} \
             -DENABLE_JULIA=${{ inputs.julia == 'true' && 'ON' || 'OFF' }} \
             ${{ inputs.cmake-args }}
           echo "::endgroup::"
