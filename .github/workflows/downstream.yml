@@ -35,6 +35,7 @@ jobs:
             cxx-std: 23
           - platform: dev3/x86_64-el9-clang22-opt
             cxx-std: 20
+            cmake-args: -DPODIO_RUN_STRACE_TEST=ON
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
