@@ -25,6 +25,7 @@ jobs:
         include:
           # Nightlies
           - platform: dev3/x86_64-el9-gcc15-opt
+            cmake-args: -DPODIO_RUN_STRACE_TEST=ON
           - platform: dev4/x86_64-el9-clang22-opt
             cmake-args: -DPODIO_RUN_STRACE_TEST=ON
           - platform: dev4/x86_64-el9-gcc15-opt
@@ -32,6 +33,7 @@ jobs:
           - platform: dev4/x86_64-el9-gcc16-opt
             cmake-args: -DPODIO_RUN_STRACE_TEST=ON
           - platform: dev3/x86_64-ubuntu2404-gcc13-opt
+            cmake-args: -DPODIO_RUN_STRACE_TEST=ON
 
           # Explicit build that requires fetching an external Catch2 to keep
           # that option exercised
