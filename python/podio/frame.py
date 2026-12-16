@@ -73,6 +73,19 @@ def _is_collection_base(thing):
     return False
 
 
+def _keep_alive(collection, frame):
+    """Make the passed collection keep the frame that owns it alive.
+
+    The collections returned by the Frame are references to collections owned
+    by the c++ Frame. Without this, using a collection from a temporary Frame,
+    e.g. len(frames[0].get("name")), would access already freed memory.
+    """
+    # Use __dict__ directly as the freeze_class pythonization prevents setting
+    # new attributes on collections
+    collection.__dict__["_podio_frame"] = frame
+    return collection
+
+
 class Frame:
     """Frame class that serves as a container of collection and meta data."""
 
@@ -119,7 +132,7 @@ class Frame:
         collection = self._frame.get(name)
         if collection == self._coll_nullptr:
             raise KeyError(f"Collection '{name}' is not available")
-        return collection
+        return _keep_alive(collection, self)
 
     def getName(self, token):
         """Get the name of the collection from the Frame
@@ -173,7 +186,7 @@ class Frame:
         if not _is_collection_base(collection):
             raise ValueError("Can only put podio collections into a Frame")
         try:
-            return self._frame.put(cppyy.gbl.std.move(collection), name)
+            return _keep_alive(self._frame.put(cppyy.gbl.std.move(collection), name), self)
         except TypeError:
             # We have two overloads in c++ that could be chosen here, a
             # templated one and one taking a unique_ptr<CollectionBase>. The
