@@ -616,7 +616,7 @@ class PodioConfigReader:
     def read(cls, yamlfile, package_name, upstream_edm=None, ignore_extracode=False):
         """Read the datamodel definition from the yamlfile."""
         with open(yamlfile, "r", encoding="utf-8") as stream:
-            content = yaml.load(stream, yaml.SafeLoader)
+            content = yaml.load(stream, getattr(yaml, "CSafeLoader", yaml.SafeLoader))
         parent_path = os.path.dirname(yamlfile)
 
         return cls.parse_model(content, package_name, upstream_edm, parent_path, ignore_extracode)

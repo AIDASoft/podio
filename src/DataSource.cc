@@ -75,11 +75,11 @@ void DataSource::SetNSlots(unsigned int nSlots) {
   }
 
   int eventsPerSlot = m_nEvents / m_nSlots;
+  m_rangesAll.clear();
   for (size_t i = 0; i < (m_nSlots - 1); ++i) {
     m_rangesAll.emplace_back(eventsPerSlot * i, eventsPerSlot * (i + 1));
   }
   m_rangesAll.emplace_back(eventsPerSlot * (m_nSlots - 1), m_nEvents);
-  m_rangesAvailable = m_rangesAll;
 
   // Initialize set of addresses needed
   m_Collections.resize(m_columnNames.size(), std::vector<const podio::CollectionBase*>(m_nSlots, nullptr));
@@ -95,6 +95,7 @@ void DataSource::SetNSlots(unsigned int nSlots) {
 }
 
 void DataSource::Initialize() {
+  m_rangesAvailable = m_rangesAll;
 }
 
 std::vector<std::pair<ULong64_t, ULong64_t>> DataSource::GetEntryRanges() {

@@ -77,7 +77,7 @@ runs:
     # checked out directly into the workspace
     - uses: key4hep/key4hep-actions/cache-external-data@main
       if: inputs.source-dir == '.'
-    - uses: aidasoft/run-lcg-view@d8db17c61216548c9192889942d46ff2d7c3a3b6 # v6
+    - uses: aidasoft/run-lcg-view@1a2976ca736594a0e7b64871643869b331ebf4e1 # main
       with:
         release-platform: ${{ inputs.release-platform }}
         view-path: ${{ inputs.view-path }}
@@ -94,7 +94,11 @@ runs:
           fi
 
           echo "::group::Configure podio"
-          cmake --preset ${{ inputs.preset }} \
+          # The tests inherit the LD_LIBRARY_PATH at configure time. Limit that
+          # to what they need to avoid ROOT scanning the whole view on CVMFS
+          TEST_LD_LIBRARY_PATH=$(.github/actions/podio-build/test-ld-library-path.sh)
+          echo "LD_LIBRARY_PATH for configuring (and testing): ${TEST_LD_LIBRARY_PATH}"
+          LD_LIBRARY_PATH=${TEST_LD_LIBRARY_PATH} cmake --preset ${{ inputs.preset }} \
             -DENABLE_JULIA=${{ inputs.julia == 'true' && 'ON' || 'OFF' }} \
             ${{ inputs.cmake-args }}
           echo "::endgroup::"

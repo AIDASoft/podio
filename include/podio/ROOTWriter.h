@@ -9,6 +9,7 @@
 #include "podio/ROOTWriteOptions.h"
 #include "podio/utilities/StringKeyMap.h"
 
+#include <memory>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -137,7 +138,7 @@ private:
   /// Fill the parameter keys and values into the CategoryInfo storage
   static void fillParams(CategoryInfo& catInfo, const GenericParameters& params);
 
-  TFile m_file;                                     ///< The storage file
+  std::unique_ptr<TFile> m_file{};                  ///< The storage file
   podio::StringKeyMap<CategoryInfo> m_categories{}; ///< All categories
 
   DatamodelDefinitionCollector m_datamodelCollector{};

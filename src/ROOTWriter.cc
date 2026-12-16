@@ -24,8 +24,12 @@
 namespace podio {
 
 ROOTWriter::ROOTWriter(const std::string& filename, const ROOTWriteOptions& options) :
-    m_file(filename.c_str(), "recreate", "",
-           options.compressionSettings.value_or(ROOT::RCompressionSetting::EDefaults::kUseCompiledDefault)) {
+    m_file(
+        TFile::Open(filename.c_str(), "recreate", "",
+                    options.compressionSettings.value_or(ROOT::RCompressionSetting::EDefaults::kUseCompiledDefault))) {
+  if (!m_file || m_file->IsZombie()) {
+    throw std::runtime_error("Could not open file '" + filename + "' for writing");
+  }
 }
 
 ROOTWriter::ROOTWriter(const std::string& filename) : ROOTWriter(filename, ROOTWriteOptions{}) {
@@ -48,7 +52,7 @@ void ROOTWriter::writeFrame(const podio::Frame& frame, std::string_view category
   if (catInfo.tree == nullptr) {
     catInfo.collsToWrite = dedupedCollsToWrite;
     catInfo.tree = new TTree(category.data(), (std::string(category) + " data tree").c_str());
-    catInfo.tree->SetDirectory(&m_file);
+    catInfo.tree->SetDirectory(m_file.get());
   }
 
   std::vector<root_utils::StoreCollection> collections;
@@ -184,12 +188,12 @@ void ROOTWriter::resetBranches(CategoryInfo& categoryInfo,
 }
 
 void ROOTWriter::finish() {
-  if (!m_file.IsOpen()) {
+  if (!m_file || !m_file->IsOpen()) {
     return;
   }
 
   auto metaTree = TTree(root_utils::metaTreeName, "metadata tree for podio I/O functionality");
-  metaTree.SetDirectory(&m_file);
+  metaTree.SetDirectory(m_file.get());
 
   // Store the collection id table and collection info for reading in the meta tree
   for (auto& [category, info] : m_categories) {
@@ -217,11 +221,11 @@ void ROOTWriter::finish() {
 
   metaTree.Fill();
 
-  m_file.Write();
+  m_file->Write();
   metaTree.SetDirectory(nullptr);
-  m_file.Close();
-  if (m_file.TestBit(TFile::kWriteError)) {
-    throw std::runtime_error("Failed to write ROOT file '" + std::string(m_file.GetName()) + "'");
+  m_file->Close();
+  if (m_file->TestBit(TFile::kWriteError)) {
+    throw std::runtime_error("Failed to write ROOT file '" + std::string(m_file->GetName()) + "'");
   }
 }
 

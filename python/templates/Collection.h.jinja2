@@ -213,6 +213,8 @@ public:
 
 
 {% for member in Members %}
+  /// @note This is relatively costly operation requiring allocating new memory and looping over the collection, resulting in O(n) complexity.
+  /// Instead of repeatedly calling this function, it is recommended to store the result in a local variable and reuse it.
   std::vector<{{ member.full_type }}> {{ member.name }}(const size_t nElem = 0) const;
 {% endfor %}
 

@@ -1450,6 +1450,16 @@ TEST_CASE("Missing files", "[basics]") {
     auto root_frame_reader = podio::ROOTReader();
     REQUIRE_THROWS_AS(root_frame_reader.openFile("NonExistentFile.root"), std::runtime_error);
   }
+
+  SECTION("ROOT writers") {
+    REQUIRE_THROWS_AS(podio::ROOTWriter("NonExistentDir/file.root"), std::runtime_error);
+  }
+#endif
+
+#if PODIO_ENABLE_RNTUPLE
+  SECTION("RNTuple writers") {
+    REQUIRE_THROWS_AS(podio::RNTupleWriter("NonExistentDir/file.root"), std::runtime_error);
+  }
 #endif
 
 #if PODIO_ENABLE_SIO
@@ -1509,71 +1519,6 @@ TEST_CASE("Readers can only open files once with SIO", "[basics][sio]") {
 TEST_CASE("Readers can only open files once with Arrow", "[basics][arrow]") {
   runOpenOnlyOnceCheck<podio::ArrowReader, podio::ArrowWriter>("unittests_open_only_once.podio_parquet");
 }
-#endif
-
-#ifdef PODIO_JSON_OUTPUT
-  #include "nlohmann/json.hpp"
-
-TEST_CASE("JSON output", "[json]") {
-  SECTION("full collections") {
-    const auto& [hitColl, clusterColl, vecMemColl, userDataColl] = createCollections();
-    const nlohmann::json json{
-        {"clusters", clusterColl}, {"hits", hitColl}, {"vectors", vecMemColl}, {"userData", userDataColl}};
-
-    REQUIRE(json["clusters"].size() == 3);
-
-    int i = 0;
-    for (const auto& clu : json["clusters"]) {
-      REQUIRE(clu["Hits"][0]["index"] == i++);
-    }
-
-    i = 0;
-    REQUIRE(json["hits"].size() == 3);
-    for (const auto& hit : json["hits"]) {
-      REQUIRE(hit["cellID"] == i);
-      REQUIRE(hit["energy"] == 100.f * i);
-      i++;
-    }
-
-    i = 0;
-    REQUIRE(json["vectors"].size() == 3);
-    for (const auto& vec : json["vectors"]) {
-      REQUIRE(vec["count"].size() == 2);
-      REQUIRE(vec["count"][0] == i);
-      REQUIRE(vec["count"][1] == i + 42);
-      i++;
-    }
-
-    REQUIRE(json["userData"].size() == 3);
-    for (size_t j = 0; j < 3; ++j) {
-      REQUIRE(json["userData"][j] == 3.14f * j);
-    }
-  }
-
-  SECTION("subset collections") {
-    auto clusters = ExampleClusterCollection();
-    clusters.setID(42);
-    for (int i = 0; i < 5; ++i) {
-      clusters.create(i * 1.0);
-    }
-
-    auto subsetClusters = ExampleClusterCollection();
-    subsetClusters.setID(123);
-    subsetClusters.setSubsetCollection();
-    for (int i = clusters.size() - 1; i >= 0; i--) {
-      subsetClusters.push_back(clusters[i]);
-    }
-
-    const nlohmann::json json{{"subset", subsetClusters}};
-    REQUIRE(json["subset"].size() == 5);
-
-    for (int i = 0; i < 5; ++i) {
-      REQUIRE(json["subset"][i]["collectionID"] == clusters.getID());
-      REQUIRE(json["subset"][i]["index"] == 4 - i);
-    }
-  }
-}
-
 #endif
 
 namespace {

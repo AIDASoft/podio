@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for python bindings of podio::Frame"""
 
+import gc
 import unittest
 
 # pylint: disable=import-error
@@ -105,6 +106,17 @@ class FrameTest(unittest.TestCase):
         self.assertEqual(len(hits), 0)
         # On the other hand the return value of put has the original content
         self.assertEqual(len(hits2), 1)
+
+    def test_frame_put_collection_temporary_frame(self):
+        """Check that the collection returned by put keeps a temporary Frame alive"""
+        hits = ExampleHitCollection()
+        for _ in range(3):
+            hits.create()
+        hits = Frame().put(hits, "hits")
+        gc.collect()
+        self.assertEqual(len(hits), 3)
+
+        _ = [Frame().put(ExampleHitCollection(), "hits") for _ in range(10)]
 
     def test_frame_put_collection_collision(self):
         """Check that creating a name collision raises the expected exception"""
@@ -255,3 +267,18 @@ class FrameReadTest(unittest.TestCase):
         mc_particles = self.event.get("mcparticles")
         self.assertEqual(self.event.getName(mc_particles), "mcparticles")
         self.assertEqual(self.event.getName(mc_particles.getID()), "mcparticles")
+
+    def test_frame_get_temporary_frame(self):
+        """Check that collections keep the Frame they come from alive, also when
+        that Frame is a temporary"""
+        reader = Reader("root_io/example_frame.root")
+        frames = reader.get("events")
+        self.assertEqual(len(frames[0].get("mcparticles")), 10)
+        self.assertEqual([len(p.daughters()) for p in frames[0].get("mcparticles")][0], 4)
+
+        mc_particles = frames[0].get("mcparticles")
+        gc.collect()
+        self.assertEqual(len(mc_particles), 10)
+        self.assertEqual(len(mc_particles[0].daughters()), 4)
+
+        _ = [frames[i].get("mcparticles") for i in range(1, 5)]
