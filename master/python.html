@@ -249,6 +249,7 @@
 </ul>
 </li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Python interface for data models</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#object-lifetimes">Object lifetimes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#pythonizations">Pythonizations</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#developing-new-pythonizations">Developing new pythonizations</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#considerations">Considerations</a></li>
@@ -879,6 +880,15 @@
 </pre></div>
 </div>
 <p>For reference usage, see the <a class="reference external" href="https://github.com/key4hep/EDM4hep/blob/main/python/edm4hep/__init__.py">Python module of EDM4hep</a>.</p>
+<section id="object-lifetimes">
+<h2>Object lifetimes<a class="headerlink" href="#object-lifetimes" title="Link to this heading"></a></h2>
+<p>In Python, objects are destroyed as soon as there are no references to them, even in the middle of a statement. Collections obtained from a <code class="docutils literal notranslate"><span class="pre">podio.Frame</span></code> (via <code class="docutils literal notranslate"><span class="pre">get</span></code> or <code class="docutils literal notranslate"><span class="pre">put</span></code>) keep that Frame alive, so code like <code class="docutils literal notranslate"><span class="pre">len(frames[0].get(&quot;mcparticles&quot;))</span></code> works as expected. However, objects obtained from a collection do not keep the collection alive, so they should not be used after the collection (and the Frame it belongs to) is gone:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">particle</span> <span class="o">=</span> <span class="n">frames</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;mcparticles&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>  <span class="c1"># the Frame and collection are gone after this line</span>
+<span class="n">particle</span><span class="o">.</span><span class="n">getEnergy</span><span class="p">()</span>  <span class="c1"># accesses already freed memory</span>
+</pre></div>
+</div>
+<p>If an object is needed after its collection is gone, keep a reference to the Frame or the collection, extract the necessary values, or <code class="docutils literal notranslate"><span class="pre">clone()</span></code> the object. Note that the relations of a cloned object still point to the objects in the original collection.</p>
+</section>
 <section id="pythonizations">
 <h2>Pythonizations<a class="headerlink" href="#pythonizations" title="Link to this heading"></a></h2>
 <p>Python as a language uses different constructions and conventions than C++, perfectly fine C++ code translated one to one to Python could be clunky by Python’s standard. cppyy offers a mechanism called <a class="reference external" href="https://cppyy.readthedocs.io/en/latest/pythonizations.html">pythonizations</a> to make the resulting bindings more pythonic. Some basic pythonizations are included automatically (for instance <code class="docutils literal notranslate"><span class="pre">operator[]</span></code> is translated to <code class="docutils literal notranslate"><span class="pre">__getitem__</span></code>) but others can be specified by a user.</p>
