@@ -35,10 +35,7 @@ FUNCTION(PODIO_ADD_LIB_AND_DICT libname headers sources selection )
     target_include_directories(${dictname} PUBLIC
       $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
       $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
-    target_link_libraries(${dictname} PUBLIC podio::${libname} podio::podio ROOT::Core ROOT::Tree)
-    if(ENABLE_RNTUPLE)
-      target_link_libraries(${dictname} PUBLIC ROOT::ROOTNTuple)
-    endif()
+    target_link_libraries(${dictname} PUBLIC podio::${libname} ROOT::Core)
     PODIO_GENERATE_DICTIONARY(${dictname} ${headers} SELECTION ${selection}
       OPTIONS --library ${CMAKE_SHARED_LIBRARY_PREFIX}${dictname}${CMAKE_SHARED_LIBRARY_SUFFIX}
       )
