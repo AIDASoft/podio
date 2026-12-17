@@ -69,6 +69,7 @@ void DataSource::SetupInput(int nEvents, const std::vector<std::string>& collsTo
 
 void DataSource::SetNSlots(unsigned int nSlots) {
   m_nSlots = nSlots;
+  RDataSource::SetNSlots(nSlots);
 
   if (m_nSlots > m_nEvents) {
     throw std::runtime_error("podio::DataSource: Number of events too small!");

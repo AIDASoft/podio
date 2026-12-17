@@ -31,6 +31,7 @@ if(ENABLE_DATASOURCE)
   set(root_dependent_tests
       ${root_dependent_tests}
       read_with_rdatasource_root.cpp
+      read_with_rdatasource_root_multithreaded.cpp
   )
 endif()
 set(root_libs TestDataModelDict ExtensionDataModelDict InterfaceExtensionDataModelDict podio::podioRootIO podio::podioIO)
@@ -96,6 +97,7 @@ endif()
 
 if(ENABLE_DATASOURCE)
   set_tests_properties(read_with_rdatasource_root PROPERTIES FIXTURES_REQUIRED podio_write_root_fixture)
+  set_tests_properties(read_with_rdatasource_root_multithreaded PROPERTIES FIXTURES_REQUIRED podio_write_root_fixture)
 endif()
 
 add_executable(read_frame_legacy_root read_frame_legacy_root.cpp)
