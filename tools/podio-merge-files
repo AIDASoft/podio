@@ -2,11 +2,13 @@
 """podio-merge-files tool to merge any number of podio files into one"""
 
 import argparse
+import os
 import sys
 from tqdm import tqdm
 
 parser = argparse.ArgumentParser(
-    description="Merge any number of podio files into one, can merge TTree and RNTuple files"
+    description="Merge any number of podio files into one, can merge TTree, RNTuple, SIO "
+    "and Arrow/Parquet (.podio_parquet directory) inputs"
 )
 
 parser.add_argument("-o", "--output-file", help="name of the output file", required=True)
@@ -31,12 +33,56 @@ args = parser.parse_args()
 
 # Import podio later for quick help messages
 import podio  # pylint: disable=wrong-import-position # noqa: E402
+from podio import reading  # pylint: disable=wrong-import-position # noqa: E402
+
+
+def merge_frame_by_frame(readers, writer):
+    """Slow path: copy all Frames one by one from the readers into the writer.
+
+    Args:
+        readers (list[BaseReaderMixin]): The readers to copy the Frames from,
+            in the order of the input files
+        writer (BaseWriterMixin): The writer for the output file
+    """
+    categories = list(readers[0].categories)
+    is_metadata_available = True
+    try:
+        # All frames will be copied as they are except the metadata ones
+        categories.remove("metadata")
+    except ValueError:
+        is_metadata_available = False
+
+    for category in tqdm(categories):
+        for reader in readers:
+            all_frames = reader.get(category)
+            for frame in tqdm(all_frames, desc=f"Merging category '{category}'"):
+                writer.write_frame(frame, category)
+
+    if args.metadata == "none":
+        return
+
+    if not is_metadata_available:
+        print(
+            "Warning: metadata category 'metadata' not found in the input files,"
+            " it will be created"
+        )
+        all_frames = [podio.Frame()]
+    elif args.metadata == "first":
+        all_frames = [readers[0].get("metadata")[0]]
+    else:
+        all_frames = [frame for reader in readers for frame in reader.get("metadata")]
+    for frame in all_frames:
+        frame.put_parameter("MergedInputFiles", args.files)
+        writer.write_frame(frame, "metadata")
+
 
 all_files = set()
 for f in args.files:
-    if f in all_files:
+    # Normalize to catch e.g. the same directory passed with and without a
+    # trailing slash
+    if os.path.normpath(f) in all_files:
         raise ValueError(f"File {f} is present more than once in the input list")
-    all_files.add(f)
+    all_files.add(os.path.normpath(f))
 
 first = args.files[0]
 
@@ -52,42 +98,18 @@ if first.endswith(".root"):
         sys.exit(1)
     merge_files(args.files, args.output_file, metadata=args.metadata, compression=args.compression)
 elif first.endswith(".sio"):
-    # Slow path: frame-by-frame copy
-    from podio import reading  # pylint: disable=wrong-import-position # noqa: E402
     from podio import sio_io  # pylint: disable=wrong-import-position # noqa: E402
 
-    reader = reading.get_reader(args.files)
-    writer = sio_io.Writer(args.output_file)
+    merge_frame_by_frame([reading.get_reader(args.files)], sio_io.Writer(args.output_file))
+elif reading._is_arrow_directory(first):  # pylint: disable=protected-access
+    from podio import arrow_io  # pylint: disable=wrong-import-position # noqa: E402
 
-    categories = list(reader.categories)
-    is_metadata_available = True  # pylint: disable=invalid-name
-    try:
-        # All frames will be copied as they are except the metadata ones
-        categories.remove("metadata")
-    except ValueError:
-        is_metadata_available = False  # pylint: disable=invalid-name
-
-    for category in tqdm(categories):
-        all_frames = reader.get(category)
-        for frame in tqdm(all_frames, desc=f"Merging category '{category}'"):
-            writer.write_frame(frame, category)
-
-    if args.metadata == "none":
-        sys.exit(0)
-
-    if not is_metadata_available:
-        print(
-            "Warning: metadata category 'metadata' not found in the input files,"
-            " it will be created"
-        )
-        all_frames = [podio.Frame()]
-    else:
-        if args.metadata == "first":
-            all_frames = [reader.get("metadata")[0]]
-        else:
-            all_frames = reader.get("metadata")
-    for frame in all_frames:
-        frame.put_parameter("MergedInputFiles", args.files)
-        writer.write_frame(frame, "metadata")
+    # The Arrow reader can only read one directory at a time, so use one reader
+    # per input directory
+    merge_frame_by_frame(
+        [reading.get_reader(f) for f in args.files], arrow_io.Writer(args.output_file)
+    )
 else:
-    raise ValueError(f"Unsupported file type: {first}. Supported types: .root, .sio")
+    raise ValueError(
+        f"Unsupported file type: {first}. Supported types: .root, .sio, .podio_parquet"
+    )

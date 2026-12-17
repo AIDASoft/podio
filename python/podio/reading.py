@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Module for general reading functionality."""
 
+import os
+
 try:
     from ROOT import TFile
     from podio import root_io
@@ -29,6 +31,17 @@ except ImportError:
             "which is necessary to read this file, "
             "or there is a version mismatch"
         )
+
+
+def _is_arrow_directory(filename):
+    """Check whether the passed path is an Arrow/Parquet directory written by podio.
+
+    Mirrors the logic of the c++ podio::makeReader: either the path ends on
+    .podio_parquet or it is a directory with a metadata.json file in it.
+    """
+    if filename.rstrip(os.sep).endswith(".podio_parquet"):
+        return True
+    return os.path.isdir(filename) and os.path.isfile(os.path.join(filename, "metadata.json"))
 
 
 class RootFileFormat:
@@ -64,17 +77,23 @@ def get_reader(filenames):
     The reader is inferred from the first file if multiple are given.
     All files are assumed to be of the same I/O format.
 
+    Arrow/Parquet inputs are directories (usually ending on .podio_parquet).
+    Only one such directory can be read at a time.
+
     Args:
-        filenames (str or list[str]): The input file(s)
+        filenames (str or list[str]): The input file(s) or Arrow/Parquet
+            directory
 
     Returns:
         BaseReaderMixin: an initialized reader that is able to process the input
             file(s). One of root_io.Reader, root_io.RNTupleReader,
-            root_io.LegacyReader, sio_io.Reader or sio_io.LegacyReader
+            root_io.LegacyReader, sio_io.Reader, sio_io.LegacyReader or
+            arrow_io.Reader
 
     Raises:
-        ValueError: If the files cannot be recognized, or if podio has not been
-            built with the necessary backend I/O support
+        ValueError: If the files cannot be recognized, if podio has not been
+            built with the necessary backend I/O support, or if more than one
+            Arrow/Parquet directory is passed
         IndexError: If filenames is an empty list
     """
 
@@ -101,4 +120,20 @@ def get_reader(filenames):
         if root_flavor == RootFileFormat.LEGACY:
             return root_io.LegacyReader(filenames)
 
-    raise ValueError("file must end on .root or .sio")
+    if _is_arrow_directory(filename):
+        if not isinstance(filenames, str) and len(filenames) > 1:
+            raise ValueError(
+                "The Arrow reader does currently not support reading multiple directories"
+            )
+        # Only import (and load the Arrow libraries) when an Arrow input is
+        # actually requested
+        try:
+            from podio import arrow_io  # pylint: disable=import-outside-toplevel
+        except ImportError as err:
+            raise ValueError(
+                "podio has not been built with Arrow and Parquet support, "
+                "which is necessary to read this directory"
+            ) from err
+        return arrow_io.Reader(filename)
+
+    raise ValueError("file must end on .root, .sio or .podio_parquet")

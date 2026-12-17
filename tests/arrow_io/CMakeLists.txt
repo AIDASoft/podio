@@ -48,4 +48,12 @@ if(ENABLE_ROOT)
     PROPERTIES
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
   )
+
+  #--- Merge Arrow/Parquet directories with podio-merge-files
+  add_test(NAME merge_files_arrow COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/merge_files_arrow.py)
+  PODIO_SET_TEST_ENV(merge_files_arrow PYTHON)
+  set_tests_properties(merge_files_arrow PROPERTIES
+    FIXTURES_REQUIRED podio_write_arrow_fixture
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+  )
 endif()
