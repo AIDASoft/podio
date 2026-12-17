@@ -16,6 +16,9 @@ def main():
     parser.parse_args()
 
     input_data = sys.stdin.read()
+    # Nothing to convert, e.g. when the tool producing the json failed
+    if not input_data.strip():
+        return
     model_def = json.loads(input_data)
     print(yaml.dump(model_def, sort_keys=False, default_flow_style=False))
 
