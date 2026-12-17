@@ -2,18 +2,21 @@
 # -*- coding: utf-8 -*-
 """Podio class generator script"""
 
-import os
-import subprocess
-import re
+from __future__ import annotations
+
 import argparse
+import os
+import re
+import subprocess
 
-from podio_gen.podio_config_reader import PodioConfigReader
-from podio_gen.generator_utils import DefinitionError
 from podio_gen.cpp_generator import CPPClassGenerator
+from podio_gen.generator_base import ClassGeneratorBaseMixin
+from podio_gen.generator_utils import DataModel, DefinitionError
 from podio_gen.julia_generator import JuliaClassGenerator
+from podio_gen.podio_config_reader import PodioConfigReader
 
 
-def has_clang_format():
+def has_clang_format() -> bool:
     """Check if clang format is available"""
     try:
         # This one can raise if -fallback-style is not found
@@ -38,7 +41,7 @@ def has_clang_format():
         return False
 
 
-def clang_format_file(content, name):
+def clang_format_file(content: str, name: str) -> str:
     """Formatter function to run clang-format on generate c++ files"""
     if name.endswith(".jl"):
         return content
@@ -48,7 +51,7 @@ def clang_format_file(content, name):
         return cfproc.communicate(input=content.encode())[0].decode()
 
 
-def read_upstream_edm(name_path):
+def read_upstream_edm(name_path: str | None) -> DataModel | None:
     """Read an upstream EDM yaml definition file to make the types that are defined
     in that available to the current EDM"""
     if name_path is None:
@@ -73,7 +76,7 @@ def read_upstream_edm(name_path):
         ) from err
 
 
-def parse_version(version_str):
+def parse_version(version_str: str | None) -> tuple[int, ...] | None:
     """Parse the version into a tuple of (major, minor, patch) from the passed
     version string.
     """
@@ -177,6 +180,7 @@ if __name__ == "__main__":
         if not os.path.exists(directory):
             os.makedirs(directory)
 
+    gen: ClassGeneratorBaseMixin
     if args.lang == "julia":
         gen = JuliaClassGenerator(
             args.description,
@@ -186,7 +190,7 @@ if __name__ == "__main__":
             dryrun=args.dryrun,
             upstream_edm=args.upstream_edm,
         )
-    if args.lang == "cpp":
+    else:
         gen = CPPClassGenerator(
             args.description,
             args.targetdir,

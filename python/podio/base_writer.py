@@ -2,7 +2,14 @@
 """Python module for defining the basic writer interface that is used by the
 backend specific bindings"""
 
+from __future__ import annotations
+
 import atexit
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from podio.frame import Frame
 
 
 class AllWriters:
@@ -10,13 +17,13 @@ class AllWriters:
     so that they can be properly finished at the end of the program
     """
 
-    writers = []
+    writers: list[BaseWriterMixin] = []
 
-    def add(self, writer):
+    def add(self, writer: BaseWriterMixin) -> None:
         """Add a writer to the list of managed writers"""
         self.writers.append(writer)
 
-    def finish(self):
+    def finish(self) -> None:
         """Finish all managed writers"""
         for writer in self.writers:
             try:
@@ -38,11 +45,15 @@ class BaseWriterMixin:
     - _writer: The actual writer that is able to write frames
     """
 
-    def __init__(self):
+    _writer: Any
+
+    def __init__(self) -> None:
         """Initialize the writer"""
         _all_writers.add(self)
 
-    def write_frame(self, frame, category, collections=None):
+    def write_frame(
+        self, frame: Frame, category: str, collections: Sequence[str] | None = None
+    ) -> None:
         """Write the given frame under the passed category, optionally limiting the
         collections that are written.
 
@@ -58,6 +69,6 @@ class BaseWriterMixin:
             args.append(collections)
         self._writer.writeFrame(*args)
 
-    def finish(self):
+    def finish(self) -> None:
         """Finish writing and flush all data to the output file."""
         self._writer.finish()  # pylint: disable=protected-access

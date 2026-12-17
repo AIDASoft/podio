@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Module for the python bindings of the podio::LinkNavigator"""
 
+from __future__ import annotations
+
+from typing import Any
+
 import ROOT
 
 # Load the LinkNavigator header
@@ -13,7 +17,7 @@ from ROOT import podio  # noqa: E402 # pylint: disable=wrong-import-position
 
 
 # pylint: disable-next=invalid-name
-def LinkNavigator(link_collection):
+def LinkNavigator(link_collection: Any) -> Any:
     """Create a LinkNavigator for the given LinkCollection.
 
     This factory function automatically determines the collection type and

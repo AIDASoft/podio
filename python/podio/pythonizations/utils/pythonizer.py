@@ -1,6 +1,10 @@
 """cppyy pythonizations for podio"""
 
+from __future__ import annotations
+
 from abc import ABCMeta, abstractmethod
+from typing import Any
+
 import cppyy
 
 
@@ -11,7 +15,7 @@ class Pythonizer(metaclass=ABCMeta):
 
     @classmethod
     @abstractmethod
-    def priority(cls):
+    def priority(cls) -> int:
         """Order in which the pythonizations are applied
 
         Returns:
@@ -20,7 +24,7 @@ class Pythonizer(metaclass=ABCMeta):
 
     @classmethod
     @abstractmethod
-    def filter(cls, class_, name):  # noqa: A003
+    def filter(cls, class_: type[Any], name: str) -> bool:  # noqa: A003
         """
         Abstract classmethod to filter classes to which the pythonizations should be applied
 
@@ -34,7 +38,7 @@ class Pythonizer(metaclass=ABCMeta):
 
     @classmethod
     @abstractmethod
-    def modify(cls, class_, name):
+    def modify(cls, class_: type[Any], name: str) -> None:
         """Abstract classmethod modifying classes to be pythonized
 
         Args:
@@ -43,14 +47,14 @@ class Pythonizer(metaclass=ABCMeta):
         """
 
     @classmethod
-    def register(cls, namespace):
+    def register(cls, namespace: str) -> None:
         """Helper method to apply the pythonization to the given namespace
 
         Args:
             namespace (str): Namespace to by pythonized
         """
 
-        def pythonization_callback(class_, name):
+        def pythonization_callback(class_: type[Any], name: str) -> None:
             if cls.filter(class_, name):
                 cls.modify(class_, name)
 

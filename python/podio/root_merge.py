@@ -1,17 +1,26 @@
 #!/usr/bin/env python3
 """Utilities for merging podio ROOT files (TTree and RNTuple)."""
 
+from __future__ import annotations
+
+from collections.abc import Iterable
+from pathlib import Path
 import tempfile
 
 import ROOT
 
 from podio.frame import Frame
-from podio.utils import convert_to_str_paths
 from podio.reading import get_reader
 from podio.root_io import Reader, RNTupleWriter, Writer
+from podio.utils import convert_to_str_paths
 
 
-def merge_files(input_files, output_file, metadata="first", compression=101):
+def merge_files(
+    input_files: Iterable[str | Path],
+    output_file: str | Path,
+    metadata: str = "first",
+    compression: int = 101,
+) -> None:
     """Merge podio ROOT files.
 
     Uses ROOT's TFileMerger directly for the event data (both TTree and
@@ -42,21 +51,21 @@ def merge_files(input_files, output_file, metadata="first", compression=101):
     if not input_files:
         raise ValueError("input_files must not be empty")
 
-    input_files = convert_to_str_paths(input_files)
-    output_file = convert_to_str_paths(output_file)[0]
+    str_input_files = convert_to_str_paths(input_files)
+    str_output_file = convert_to_str_paths(output_file)[0]
 
     if compression == 0:
-        compression = _first_file_compression(input_files[0])
+        compression = _first_file_compression(str_input_files[0])
 
-    has_metadata = _has_metadata(input_files[0])
-    _main_merge(input_files, output_file, compression, has_metadata)
+    has_metadata = _has_metadata(str_input_files[0])
+    _main_merge(str_input_files, str_output_file, compression, has_metadata)
 
     if metadata == "none":
         return
 
     # Prepare the corrected metadata frames. get_reader auto-detects the
     # backend, and the matching writer is derived from the reader type.
-    src_reader = get_reader(input_files if metadata == "all" else input_files[0])
+    src_reader = get_reader(str_input_files if metadata == "all" else str_input_files[0])
     writer_cls = Writer if isinstance(src_reader, Reader) else RNTupleWriter
     if has_metadata:
         frames = list(src_reader.get("metadata"))
@@ -64,7 +73,7 @@ def merge_files(input_files, output_file, metadata="first", compression=101):
         frames = [Frame()]
 
     for frame in frames:
-        frame.put_parameter("MergedInputFiles", list(input_files))
+        frame.put_parameter("MergedInputFiles", list(str_input_files))
 
     with tempfile.NamedTemporaryFile(suffix=".root") as tmp_file:
         tmp_file.close()
@@ -77,7 +86,7 @@ def merge_files(input_files, output_file, metadata="first", compression=101):
 
         if has_metadata:
             merger = ROOT.TFileMerger(ROOT.kFALSE)
-            merger.OutputFile(output_file, "UPDATE")
+            merger.OutputFile(str_output_file, "UPDATE")
             merger.AddFile(tmp_path)
             merger.SetFastMethod(ROOT.kTRUE)
             merger.AddObjectNames("metadata")
@@ -86,12 +95,14 @@ def merge_files(input_files, output_file, metadata="first", compression=101):
                 | ROOT.TFileMerger.kOnlyListed
                 | ROOT.TFileMerger.kIncremental
             ):
-                raise RuntimeError(f"TFileMerger failed adding metadata to {output_file}")
+                raise RuntimeError(f"TFileMerger failed adding metadata to {str_output_file}")
         else:
-            _rebuild_metadata(output_file, tmp_path, writer_cls, frames)
+            _rebuild_metadata(str_output_file, tmp_path, writer_cls, frames)
 
 
-def _main_merge(input_files, output_file, compression, has_metadata):
+def _main_merge(
+    input_files: list[str], output_file: str, compression: int, has_metadata: bool
+) -> None:
     """Merge all objects from all input files into the output file.
 
     When metadata already exists in the inputs, skip it during the main
@@ -110,7 +121,7 @@ def _main_merge(input_files, output_file, compression, has_metadata):
         raise RuntimeError(f"TFileMerger failed merging into {output_file}")
 
 
-def _first_file_compression(filename):
+def _first_file_compression(filename: str) -> int:
     """Return the compression settings of the file (like hadd -ff)."""
     first_file = ROOT.TFile.Open(filename)
     if first_file and not first_file.IsZombie():
@@ -120,7 +131,12 @@ def _first_file_compression(filename):
     return 0
 
 
-def _rebuild_metadata(output_file, tmp_path, writer_cls, frames):
+def _rebuild_metadata(
+    output_file: str,
+    tmp_path: str,
+    writer_cls: type[Writer | RNTupleWriter],
+    frames: list[Frame],
+) -> None:
     """Rebuild temp file with all categories so podio_metadata schemas match.
 
     The RNTuple merger (and TTree merger for podio_metadata) require
@@ -166,7 +182,7 @@ def _rebuild_metadata(output_file, tmp_path, writer_cls, frames):
         raise RuntimeError(f"TFileMerger failed adding metadata to {output_file}")
 
 
-def _has_metadata(filename):
+def _has_metadata(filename: str) -> bool:
     """Return True if a 'metadata' category is present in the file."""
     root_file = ROOT.TFile.Open(filename)
     if not root_file or root_file.IsZombie():

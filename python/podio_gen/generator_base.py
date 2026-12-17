@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """podio class / code generator base functionality"""
 
+from __future__ import annotations
+
+from collections.abc import Callable
+from copy import deepcopy
 import os
 import sys
-from copy import deepcopy
+from typing import Any
 
 import jinja2
 
+from podio_gen.generator_utils import DataModel, DataType, DefinitionError
 from podio_gen.podio_config_reader import PodioConfigReader
-from podio_gen.generator_utils import DefinitionError
-from podio_gen.generator_utils import DataType
 
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 PYTHONBASE_DIR = os.path.abspath(THIS_DIR + "/../")
@@ -17,7 +20,7 @@ TEMPLATE_DIR = os.path.join(PYTHONBASE_DIR, "templates")
 CACHE_DIR = os.path.join(os.environ.get("TMPDIR", "/tmp"), "podio", "jinja2_cache")
 
 
-def _get_bytecode_cache():
+def _get_bytecode_cache() -> jinja2.FileSystemBytecodeCache | None:
     """Get a bytecode cache for Jinja2 templates.
 
     Uses a file-based cache in a cache directory.
@@ -34,7 +37,7 @@ def _get_bytecode_cache():
         return None
 
 
-def write_file_if_changed(filename, content, force_write=False):
+def write_file_if_changed(filename: str, content: str, force_write: bool = False) -> bool:
     """Write the file contents only if it has changed or if the file does not exist
     yet. Return whether the file has been written or not"""
     try:
@@ -132,29 +135,31 @@ class ClassGeneratorBaseMixin:
 
     def __init__(
         self,
-        yamlfile,
-        install_dir,
-        package_name,
-        verbose,
-        dryrun,
-        upstream_edm,
-        datamodel_version=None,
-    ):
-        self.yamlfile = yamlfile
-        self.install_dir = install_dir
-        self.package_name = package_name
-        self.verbose = verbose
-        self.dryrun = dryrun
-        self.upstream_edm = upstream_edm
-        self.datamodel_version = datamodel_version
+        yamlfile: str,
+        install_dir: str,
+        package_name: str,
+        verbose: bool,
+        dryrun: bool,
+        upstream_edm: DataModel | None,
+        datamodel_version: tuple[int, ...] | None = None,
+    ) -> None:
+        self.yamlfile: str = yamlfile
+        self.install_dir: str = install_dir
+        self.package_name: str = package_name
+        self.verbose: bool = verbose
+        self.dryrun: bool = dryrun
+        self.upstream_edm: DataModel | None = upstream_edm
+        self.datamodel_version: tuple[int, ...] | None = datamodel_version
 
         try:
-            self.datamodel = PodioConfigReader.read(yamlfile, package_name, upstream_edm)
+            self.datamodel: DataModel = PodioConfigReader.read(
+                yamlfile, package_name, upstream_edm
+            )
         except DefinitionError as err:
             print(f"Error while generating the datamodel: {err}")
             sys.exit(1)
 
-        self.env = jinja2.Environment(
+        self.env: jinja2.Environment = jinja2.Environment(
             loader=jinja2.FileSystemLoader(TEMPLATE_DIR),
             keep_trailing_newline=True,
             lstrip_blocks=True,
@@ -162,16 +167,48 @@ class ClassGeneratorBaseMixin:
             bytecode_cache=_get_bytecode_cache(),
         )
 
-        self.get_syntax = self.datamodel.options["getSyntax"]
-        self.incfolder = self.datamodel.options["includeSubfolder"]
-        self.expose_pod_members = self.datamodel.options["exposePODMembers"]
+        self.get_syntax: bool = self.datamodel.options["getSyntax"]
+        self.incfolder: str = self.datamodel.options["includeSubfolder"]
+        self.expose_pod_members: bool = self.datamodel.options["exposePODMembers"]
         self.upstream_edm = upstream_edm
 
-        self.formatter_func = None
-        self.generated_files = []
-        self.any_changes = False
+        self.formatter_func: Callable[[str, str], str] | None = None
+        self.generated_files: list[str] = []
+        self.any_changes: bool = False
 
-    def process(self):
+    def pre_process(self) -> dict[str, Any]:
+        """Hook for global pre-processing before components and datatypes are processed."""
+        raise NotImplementedError
+
+    def do_process_component(
+        self, name: str, component: dict[str, Any], /
+    ) -> dict[str, Any] | None:
+        """Hook for language-specific processing of a component."""
+        raise NotImplementedError
+
+    def do_process_datatype(self, name: str, datatype: dict[str, Any], /) -> dict[str, Any] | None:
+        """Hook for language-specific processing of a datatype."""
+        raise NotImplementedError
+
+    def do_process_interface(
+        self, name: str, interface: dict[str, Any], /
+    ) -> dict[str, Any] | None:
+        """Hook for language-specific processing of an interface."""
+        raise NotImplementedError
+
+    def do_process_link(self, name: str, link: dict[str, Any], /) -> dict[str, Any] | None:
+        """Hook for language-specific processing of a link."""
+        raise NotImplementedError
+
+    def post_process(self, datamodel: dict[str, Any]) -> None:
+        """Hook for global post-processing after all definitions are processed."""
+        raise NotImplementedError
+
+    def print_report(self) -> None:
+        """Hook for printing a summary of generated files."""
+        raise NotImplementedError
+
+    def process(self) -> None:
         """Run the actual generation"""
         datamodel = self.pre_process()
 
@@ -204,7 +241,7 @@ class ClassGeneratorBaseMixin:
         if self.verbose:
             self.print_report()
 
-    def _process_component(self, name, component):
+    def _process_component(self, name: str, component: dict[str, Any]) -> dict[str, Any] | None:
         """Process a single component into a dictionary that can be used in jinja2
         templates and return that"""
         # Make a copy here and add the preprocessing steps to that such that the
@@ -215,7 +252,7 @@ class ClassGeneratorBaseMixin:
 
         return self.do_process_component(name, component)
 
-    def _process_datatype(self, name, datatype):
+    def _process_datatype(self, name: str, datatype: dict[str, Any]) -> dict[str, Any] | None:
         """Process a single datatype into a dictionary that can be used in jinja2
         templates and return that"""
         datatype = deepcopy(datatype)
@@ -223,7 +260,7 @@ class ClassGeneratorBaseMixin:
 
         return self.do_process_datatype(name, datatype)
 
-    def _process_interface(self, name, interface):
+    def _process_interface(self, name: str, interface: dict[str, Any]) -> dict[str, Any] | None:
         """Process a single interface definition into a dictionary that can be used
         in jinja2 templates and return that"""
         interface = deepcopy(interface)
@@ -231,7 +268,7 @@ class ClassGeneratorBaseMixin:
 
         return self.do_process_interface(name, interface)
 
-    def _process_link(self, name, link):
+    def _process_link(self, name: str, link: dict[str, Any]) -> dict[str, Any] | None:
         """Process a single link definition into a dictionary that can be used
         in jinja2 templates and return that"""
         link = deepcopy(link)
@@ -239,13 +276,13 @@ class ClassGeneratorBaseMixin:
         return self.do_process_link(name, link)
 
     @staticmethod
-    def _get_filenames_templates(template_base, name):
+    def _get_filenames_templates(template_base: str, name: str) -> list[tuple[str, str]]:
         """Get the list of output filenames and corresponding template names"""
 
         # depending on which category is passed different naming conventions apply
         # for the generated files. Additionally not all categories need source files.
         # Listing the special cases here
-        def get_fn_format(tmpl):
+        def get_fn_format(tmpl: str) -> str:
             """Get a format string for the filename"""
             prefix = {"MutableObject": "Mutable"}
             postfix = {
@@ -278,11 +315,11 @@ class ClassGeneratorBaseMixin:
 
         return fn_templates
 
-    def _eval_template(self, template, data):
+    def _eval_template(self, template: str, data: dict[str, Any]) -> str:
         """Fill the specified template"""
         return self.env.get_template(template).render(data)
 
-    def _write_file(self, name, content):
+    def _write_file(self, name: str, content: str) -> None:
         """Write the content to file. Dispatch to the correct directory depending on
         whether it is a header or a .cc file."""
         if name.endswith("h") or name.endswith("jl"):
@@ -297,7 +334,7 @@ class ClassGeneratorBaseMixin:
             changed = write_file_if_changed(fullname, content)
             self.any_changes = changed or self.any_changes
 
-    def _fill_templates(self, template_base, data):
+    def _fill_templates(self, template_base: str, data: dict[str, Any]) -> None:
         """Fill the template and write the results to file"""
         # Update the passed data with some global things that are the same for all
         # files
@@ -310,7 +347,7 @@ class ClassGeneratorBaseMixin:
         ):
             self._write_file(filename, self._eval_template(template, data))
 
-    def _is_in(self, classname, category):
+    def _is_in(self, classname: str, category: str) -> bool:
         """Check whether classname is a member of the category (components,
         datatypes, interfaces)"""
         if category not in ("datatypes", "components", "interfaces"):
