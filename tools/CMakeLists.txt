@@ -17,6 +17,16 @@ if(ENABLE_RNTUPLE)
 endif()
 install(PROGRAMS ${CMAKE_CURRENT_LIST_DIR}/podio-merge-files DESTINATION ${CMAKE_INSTALL_BINDIR})
 
+if(BUILD_TESTING)
+  add_test(NAME podio-test-hashes-missing-file COMMAND podio-test-hashes non-existent-collection-names.txt)
+  PODIO_SET_TEST_ENV(podio-test-hashes-missing-file)
+  set_tests_properties(podio-test-hashes-missing-file PROPERTIES WILL_FAIL TRUE)
+
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/empty-collection-names.txt" "")
+  add_test(NAME podio-test-hashes-empty-file COMMAND podio-test-hashes empty-collection-names.txt)
+  PODIO_SET_TEST_ENV(podio-test-hashes-empty-file)
+endif()
+
 # Add a very basic test of podio-vis
 if(BUILD_TESTING)
   # Helper function for easily creating "tests" that simply execute podio-vis

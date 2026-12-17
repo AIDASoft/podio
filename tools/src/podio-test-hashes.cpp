@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <istream>
 #include <iterator>
 #include <map>
 #include <string>
@@ -14,15 +15,8 @@
 
 namespace {
 
-auto readCollNames(const std::string& fileName) {
+auto readCollNames(std::istream& inputFile) {
   std::vector<std::string> collNames{};
-
-  std::ifstream inputFile(fileName);
-  if (!inputFile.is_open()) {
-    std::cerr << "Failed to open file \'" << fileName << "\' for reading collection names" << std::endl;
-    return collNames;
-  }
-
   std::string name;
   while (inputFile >> name) {
     collNames.emplace_back(std::move(name));
@@ -115,7 +109,13 @@ int main(int argc, const char* argv[]) {
     return 0;
   }
 
-  const auto collNames = readCollNames(argv[1]);
+  std::ifstream inputFile(argv[1]);
+  if (!inputFile.is_open()) {
+    std::cerr << "Failed to open file '" << argv[1] << "' for reading collection names" << std::endl;
+    return 1;
+  }
+
+  const auto collNames = readCollNames(inputFile);
   const auto collisions = getCollisions(collNames, podio::detail::MurmurHash3_x86_32);
 
   if (!collisions.empty()) {
