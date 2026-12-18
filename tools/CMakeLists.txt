@@ -117,3 +117,16 @@ if(BUILD_TESTING)
   endif()
 
 endif()
+
+# Check that conversion cannot overwrite the input file
+if(BUILD_TESTING AND ENABLE_RNTUPLE)
+  add_test(NAME podio-ttree-to-rntuple-same-file
+    COMMAND python3 ${PROJECT_SOURCE_DIR}/tests/root_io/ttree_to_rntuple_same_file.py
+            ${CMAKE_CURRENT_SOURCE_DIR}/podio-ttree-to-rntuple
+            ${PROJECT_BINARY_DIR}/tests/root_io
+  )
+  PODIO_SET_TEST_ENV(podio-ttree-to-rntuple-same-file PYTHON)
+  set_tests_properties(podio-ttree-to-rntuple-same-file PROPERTIES
+    FIXTURES_REQUIRED "podio_write_root_fixture;podio_write_rntuple_fixture"
+  )
+endif()
