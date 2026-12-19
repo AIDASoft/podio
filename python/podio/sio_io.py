@@ -3,7 +3,7 @@
 
 from ROOT import gSystem
 
-if gSystem.DynamicPathName("libpodioSioIO.so", True):
+if gSystem.DynamicPathName("libpodioSioIO", True):
     gSystem.Load("libpodioSioIO")  # noqa: 402
 else:
     raise ImportError("Error when importing libpodioSioIO")
