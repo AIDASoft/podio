@@ -24,7 +24,7 @@ PODIO_GENERATE_DATAMODEL(newdm newdm.yaml headers sources)
 PODIO_ADD_DATAMODEL_CORE_LIB(newdm "${headers}" "${sources}")
 
 # generate and compile the ROOT I/O dictionary for the default I/O system
-PODIO_ADD_ROOT_IO_DICT(newdmDict newmdm "${headers}" src/selection.xml)
+PODIO_ADD_ROOT_IO_DICT(newdmDict newdm "${headers}" src/selection.xml)
 ```
 For an explicit choice of I/O backends one needs to add the `IO_BACKEND_HANDLERS` parameter and then generate and compile the corresponding backends, like shown below for the ROOT and SIO backends:
 
@@ -36,7 +36,7 @@ PODIO_GENERATE_DATAMODEL(newdm newdm.yaml headers sources IO_BACKEND_HANDLERS "R
 PODIO_ADD_DATAMODEL_CORE_LIB(newdm "${headers}" "${sources}")
 
 # generate and compile the ROOT I/O dictionary for the default I/O system
-PODIO_ADD_ROOT_IO_DICT(newdmDict newmdm "${headers}" src/selection.xml)
+PODIO_ADD_ROOT_IO_DICT(newdmDict newdm "${headers}" src/selection.xml)
 
 # compile the SIOBlocks shared library for the SIO backend
 PODIO_ADD_SIO_IO_BLOCKS(newdm "${headers}" "${sources}")
