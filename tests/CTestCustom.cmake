@@ -42,6 +42,9 @@ if ((NOT "@FORCE_RUN_ALL_TESTS@" STREQUAL "ON") AND (NOT "@USE_SANITIZER@" STREQ
       ${CTEST_CUSTOM_TESTS_IGNORE}
 
       read_rntuple
+      # ROOT implicit multithreading uses TBB, which is not instrumented, so
+      # the synchronization between its threads is not visible to TSan
+      read_with_rdatasource_root_multithreaded
   )
   endif()
 
