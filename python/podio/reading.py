@@ -5,9 +5,9 @@ try:
     from ROOT import TFile
     from podio import root_io
 
-    _has_root = True  # pylint: disable=invalid-name
+    _has_root = True
 except ImportError:
-    _has_root = False  # pylint: disable=invalid-name
+    _has_root = False
 
 try:
     from podio import sio_io
