@@ -3,7 +3,7 @@
 
 from ROOT import gSystem
 
-if gSystem.DynamicPathName("libpodioArrow.so", True):
+if gSystem.DynamicPathName("libpodioArrow", True):
     gSystem.Load("libpodioArrow")  # noqa: 402
 else:
     raise ImportError("Error when importing libpodioArrow")
