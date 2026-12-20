@@ -891,7 +891,7 @@ For a package developer tutorial on CMake, please have a look <a class="referenc
 <span class="nb">PODIO_ADD_DATAMODEL_CORE_LIB</span><span class="p">(</span><span class="s">newdm</span><span class="w"> </span><span class="s2">&quot;${headers}&quot;</span><span class="w"> </span><span class="s2">&quot;${sources}&quot;</span><span class="p">)</span>
 
 <span class="c"># generate and compile the ROOT I/O dictionary for the default I/O system</span>
-<span class="nb">PODIO_ADD_ROOT_IO_DICT</span><span class="p">(</span><span class="s">newdmDict</span><span class="w"> </span><span class="s">newmdm</span><span class="w"> </span><span class="s2">&quot;${headers}&quot;</span><span class="w"> </span><span class="s">src/selection.xml</span><span class="p">)</span>
+<span class="nb">PODIO_ADD_ROOT_IO_DICT</span><span class="p">(</span><span class="s">newdmDict</span><span class="w"> </span><span class="s">newdm</span><span class="w"> </span><span class="s2">&quot;${headers}&quot;</span><span class="w"> </span><span class="s">src/selection.xml</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>For an explicit choice of I/O backends one needs to add the <code class="docutils literal notranslate"><span class="pre">IO_BACKEND_HANDLERS</span></code> parameter and then generate and compile the corresponding backends, like shown below for the ROOT and SIO backends:</p>
@@ -902,7 +902,7 @@ For a package developer tutorial on CMake, please have a look <a class="referenc
 <span class="nb">PODIO_ADD_DATAMODEL_CORE_LIB</span><span class="p">(</span><span class="s">newdm</span><span class="w"> </span><span class="s2">&quot;${headers}&quot;</span><span class="w"> </span><span class="s2">&quot;${sources}&quot;</span><span class="p">)</span>
 
 <span class="c"># generate and compile the ROOT I/O dictionary for the default I/O system</span>
-<span class="nb">PODIO_ADD_ROOT_IO_DICT</span><span class="p">(</span><span class="s">newdmDict</span><span class="w"> </span><span class="s">newmdm</span><span class="w"> </span><span class="s2">&quot;${headers}&quot;</span><span class="w"> </span><span class="s">src/selection.xml</span><span class="p">)</span>
+<span class="nb">PODIO_ADD_ROOT_IO_DICT</span><span class="p">(</span><span class="s">newdmDict</span><span class="w"> </span><span class="s">newdm</span><span class="w"> </span><span class="s2">&quot;${headers}&quot;</span><span class="w"> </span><span class="s">src/selection.xml</span><span class="p">)</span>
 
 <span class="c"># compile the SIOBlocks shared library for the SIO backend</span>
 <span class="nb">PODIO_ADD_SIO_IO_BLOCKS</span><span class="p">(</span><span class="s">newdm</span><span class="w"> </span><span class="s2">&quot;${headers}&quot;</span><span class="w"> </span><span class="s2">&quot;${sources}&quot;</span><span class="p">)</span>
