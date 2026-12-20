@@ -16,7 +16,6 @@
 #include <format>
 #include <iterator>
 #include <map>
-#include <numeric>
 #include <optional>
 #include <print>
 #include <ranges>
@@ -102,9 +101,7 @@ std::vector<size_t> parseEventRange(const std::string_view evtRange) {
       if (stop < start) {
         parseError();
       }
-      std::vector<size_t> events(stop - start + 1);
-      std::iota(events.begin(), events.end(), start);
-      return events;
+      return std::views::iota(start, stop + 1) | std::ranges::to<std::vector>();
     } else {
       parseError();
     }
