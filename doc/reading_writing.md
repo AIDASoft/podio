@@ -16,7 +16,7 @@ The preferred way to read any ROOT file is with the generic reader factory:
 #include <podio/Reader.h>
 
 auto reader = podio::makeReader(filename);
-auto event = reader.getNextEvent();
+auto event = reader.readNextEvent();
 ```
 
 Here, `filename` can also be a vector of strings or [POSIX glob pattern](https://www.man7.org/linux/man-pages/man7/glob.7.html) (on platforms supporting `glob.h`), allowing you to read multiple
@@ -90,7 +90,7 @@ auto rntupleWriter = podio::WriterFor{filename}.withBackend(podio::WriterFor::Ba
 // Equivalent, selecting via name, as with podio::makeWriter(filename, "rntuple")
 auto sameWriter = podio::WriterFor{filename}.withType("rntuple").create();
 // Configure compression, TTree or RNTuple depending on PODIO_DEFAULT_WRITE_RNTUPLE
-auto configuredWriter = podio::WriterFor{filename}.withOptions({.compressionSettings = 505}).create();
+auto configuredWriter = podio::WriterFor{filename}.withOptions(podio::ROOTWriteOptions{.compressionSettings = 505}).create();
 // Configure compression and always use RNTuple
 auto configuredRNTupleWriter = podio::WriterFor{filename}
                                    .withBackend(podio::WriterFor::Backend::RNTuple)
