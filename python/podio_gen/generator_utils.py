@@ -3,11 +3,14 @@
 Module holding some generator utility functions
 """
 
-import re
+from __future__ import annotations
+
 import json
+import re
+from typing import Any
 
 
-def _get_namespace_class(full_type):
+def _get_namespace_class(full_type: str) -> tuple[str, str]:
     """Get the namespace and the unqualified classname from the full type. Raise a
     DefinitionError if a nested namespace is found"""
     cnameparts = full_type.split("::")
@@ -19,19 +22,24 @@ def _get_namespace_class(full_type):
         # If in std namespace, consider that to be part of the type instead and only
         # split namespace if that is not the case
         if cnameparts[0] != "std":
-            return cnameparts
+            return cnameparts[0], cnameparts[1]
 
     return "", full_type
 
 
-def _prefix_name(name, prefix):
+def _prefix_name(name: str, prefix: str) -> str:
     """Prefix the name and capitalize the first letter if the prefix is not empty"""
     if prefix:
         return prefix + name[0].upper() + name[1:]
     return name
 
 
-def get_julia_type(cpp_type, is_array=False, array_type=None, array_size=None):
+def get_julia_type(
+    cpp_type: str | None,
+    is_array: bool = False,
+    array_type: str | None = None,
+    array_size: int | str | None = None,
+) -> str:
     """Parse the given c++ type to a Julia type"""
     builtin_types_map = {
         "int": "Int32",
@@ -53,22 +61,24 @@ def get_julia_type(cpp_type, is_array=False, array_type=None, array_size=None):
         return builtin_types_map[cpp_type]
 
     if not is_array:
+        if cpp_type is None:
+            raise ValueError("cpp_type cannot be None when is_array is False")
         if cpp_type.startswith("std::"):
             cpp_type = cpp_type[5:]
         if cpp_type in ALLOWED_FIXED_WIDTH_TYPES:
             regex_string = re.split("(u|)int(8|16|32|64)_t", cpp_type)
             cpp_type = regex_string[1].upper() + "Int" + regex_string[2]
             return cpp_type
+        return cpp_type
 
-    else:
-        array_type = get_julia_type(array_type)
-        if "::" in array_type:
-            array_type = array_type.split("::")[1]
-        if array_type not in builtin_types_map.values():
-            array_type = array_type + "Struct"
-        return f"MVector{{{array_size}, {array_type}}}"
-
-    return cpp_type
+    if array_type is None:
+        raise ValueError("array_type cannot be None when is_array is True")
+    resolved_array_type = get_julia_type(array_type)
+    if "::" in resolved_array_type:
+        resolved_array_type = resolved_array_type.split("::")[1]
+    if resolved_array_type not in builtin_types_map.values():
+        resolved_array_type = resolved_array_type + "Struct"
+    return f"MVector{{{array_size}, {resolved_array_type}}}"
 
 
 class DefinitionError(Exception):
@@ -114,7 +124,7 @@ ALLOWED_FIXED_WIDTH_TYPES = [
 ALL_FIXED_WIDTH_TYPES_RGX = re.compile(r"u?int(_(fast|least))?(8|16|32|64)_t")
 
 
-def _is_fixed_width_type(type_name):
+def _is_fixed_width_type(type_name: str) -> bool:
     """Check if the passed type is an fixed width type and that it is allowed"""
     # Remove the potentially present std:: namespace
     if type_name.startswith("std::"):
@@ -132,11 +142,13 @@ class DataType:
     """Simple class to hold information about a datatype or component that is
     defined in the datamodel."""
 
-    def __init__(self, klass):
-        self.full_type = klass
+    def __init__(self, klass: str) -> None:
+        self.full_type: str = klass
+        self.namespace: str
+        self.bare_type: str
         self.namespace, self.bare_type = _get_namespace_class(self.full_type)
 
-    def __str__(self):
+    def __str__(self) -> str:
         if self.namespace:
             scoped_type = f"::{self.namespace}::{self.bare_type}"
         else:
@@ -144,10 +156,10 @@ class DataType:
 
         return scoped_type
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"DataType: {self.__str__()}"
 
-    def _to_json(self):
+    def _to_json(self) -> str:
         """Return a string representation that can be parsed again"""
         return self.full_type
 
@@ -155,26 +167,28 @@ class DataType:
 class MemberVariable:
     """Simple class to hold information about a member variable"""
 
-    def __init__(self, name, **kwargs):
-        self.name = name
-        self.full_type = kwargs.pop("type", "")
-        self.description = kwargs.pop("description", "")
-        self.default_val = kwargs.pop("default_val", None)
-        self.unit = kwargs.pop("unit", None)
-        self.is_builtin = False
-        self.is_builtin_array = False
-        self.is_array = False
+    def __init__(self, name: str, **kwargs: Any) -> None:
+        self.name: str = name
+        self.full_type: str = kwargs.pop("type", "")
+        self.description: str = kwargs.pop("description", "")
+        self.default_val: Any = kwargs.pop("default_val", None)
+        self.unit: str | None = kwargs.pop("unit", None)
+        self.is_builtin: bool = False
+        self.is_builtin_array: bool = False
+        self.is_array: bool = False
         # ensure that this will break somewhere if requested but not set
-        self.namespace, self.bare_type = None, None
-        self.julia_type = None
-        self.array_namespace, self.array_bare_type = None, None
+        self.namespace: str | None = None
+        self.bare_type: str | None = None
+        self.julia_type: str | None = None
+        self.array_namespace: str | None = None
+        self.array_bare_type: str | None = None
 
-        self.array_type = kwargs.pop("array_type", None)
-        self.array_size = kwargs.pop("array_size", None)
+        self.array_type: str | None = kwargs.pop("array_type", None)
+        self.array_size: int | str | None = kwargs.pop("array_size", None)
 
-        self.includes = set()
-        self.jl_imports = set()
-        self.interface_types = []  # populated in the generator script if necessary
+        self.includes: set[str] = set()
+        self.jl_imports: set[str] = set()
+        self.interface_types: list[DataType] = []  # populated in the generator script if necessary
 
         if kwargs:
             raise ValueError(f"Unused kwargs in MemberVariable: {list(kwargs.keys())}")
@@ -199,9 +213,10 @@ class MemberVariable:
             self.full_type = self.normalize_fw_type(self.full_type)
 
         # Needed in case the PODs are exposed
-        self.sub_members = None
+        self.sub_members: list[MemberVariable] | None = None
 
         if self.is_array:
+            assert self.array_type is not None
             self.array_namespace, self.array_bare_type = _get_namespace_class(self.array_type)
         else:
             self.namespace, self.bare_type = _get_namespace_class(self.full_type)
@@ -214,12 +229,12 @@ class MemberVariable:
         )
 
     @property
-    def signature(self):
+    def signature(self) -> str:
         """Get the signature for this member variable to be used in function definitions"""
         return f"const {self.full_type}{'' if self.is_builtin else '&'} {self.name}"
 
     @property
-    def docstring(self):
+    def docstring(self) -> str:
         """Docstring to be used in code generation"""
         if self.unit is not None:
             docstring = rf"{self.description} [{self.unit}]"
@@ -227,7 +242,7 @@ class MemberVariable:
             docstring = self.description
         return docstring
 
-    def __str__(self):
+    def __str__(self) -> str:
         """string representation"""
         # Make sure to include scope-operator if necessary
         if self.namespace:
@@ -244,17 +259,17 @@ class MemberVariable:
             definition += rf" ///< {self.docstring}"
         return definition
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         """For better readability if printed as part of a dict or list"""
         return f"MemberVariable: {self.__str__()}"
 
-    def getter_name(self, get_syntax):
+    def getter_name(self, get_syntax: bool) -> str:
         """Get the getter name of the variable"""
         if not get_syntax:
             return self.name
         return _prefix_name(self.name, "get")
 
-    def qualified_as_version(self, version):
+    def qualified_as_version(self, version: int) -> str:
         """String representation with a potential intermediate version namespace
         Only applies in case the member is a component, as builtin variables are
         considered not versionable
@@ -289,7 +304,7 @@ class MemberVariable:
             definition += rf" ///< {self.docstring}"
         return definition
 
-    def getter_return_type(self, for_array=False):
+    def getter_return_type(self, for_array: bool = False) -> str:
         """Get the return type for a getter function for a variable
 
         All types that are builtin will be returned by value, the rest will be
@@ -301,6 +316,7 @@ class MemberVariable:
         """
         if for_array:
             if self.is_builtin_array:
+                assert self.array_type is not None
                 return self.array_type
             return f"const {self.array_type}&"
         if self.is_builtin:
@@ -308,7 +324,7 @@ class MemberVariable:
         # everything else will just be by const reference
         return f"const {self.full_type}&"
 
-    def setter_name(self, get_syntax, is_relation=False):
+    def setter_name(self, get_syntax: bool, is_relation: bool = False) -> str:
         """Get the setter name of the variable"""
         if is_relation:
             if not get_syntax:
@@ -319,14 +335,14 @@ class MemberVariable:
             return self.name
         return _prefix_name(self.name, "set")
 
-    def normalize_fw_type(self, fw_type):
+    def normalize_fw_type(self, fw_type: str) -> str:
         """Normalize the fixed width type and make sure to include <cstdint>"""
         self.includes.add("#include <cstdint>")
         if not fw_type.startswith("std::"):
             return f"std::{fw_type}"
         return fw_type
 
-    def _to_json(self):
+    def _to_json(self) -> str:
         """Return a string representation that can be parsed again."""
         # The __str__ method is geared towards c++ too much, so we have to build
         # things again here from available information
@@ -341,14 +357,14 @@ class DataModel:  # pylint: disable=too-few-public-methods
 
     def __init__(
         self,
-        datatypes=None,
-        components=None,
-        interfaces=None,
-        links=None,
-        options=None,
-        schema_version=None,
-    ):
-        self.options = options or {
+        datatypes: dict[str, Any] | None = None,
+        components: dict[str, Any] | None = None,
+        interfaces: dict[str, Any] | None = None,
+        links: dict[str, Any] | None = None,
+        options: dict[str, Any] | None = None,
+        schema_version: int | None = None,
+    ) -> None:
+        self.options: dict[str, Any] = options or {
             # should getters / setters be prefixed with get / set?
             "getSyntax": False,
             # should POD members be exposed with getters/setters in classes that
@@ -357,18 +373,18 @@ class DataModel:  # pylint: disable=too-few-public-methods
             # use subfolder when including package header files
             "includeSubfolder": False,
         }
-        self.schema_version = schema_version
-        self.components = components or {}
-        self.datatypes = datatypes or {}
-        self.interfaces = interfaces or {}
-        self.links = links or {}
+        self.schema_version: int | None = schema_version
+        self.components: dict[str, Any] = components or {}
+        self.datatypes: dict[str, Any] = datatypes or {}
+        self.interfaces: dict[str, Any] = interfaces or {}
+        self.links: dict[str, Any] = links or {}
 
-    def _to_json(self):
+    def _to_json(self) -> dict[str, Any]:
         """Return the dictionary, so that we can easily hook this into the pythons
         JSON ecosystem"""
         return self.__dict__
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return (
             f"DataModel: {self.schema_version=} | {len(self.datatypes)} datatypes,"
             f" {len(self.components)} components, {len(self.interfaces)} interfaces, "
@@ -379,7 +395,7 @@ class DataModel:  # pylint: disable=too-few-public-methods
 class DataModelJSONEncoder(json.JSONEncoder):
     """A JSON encoder for DataModels, resp. anything hat has a _to_json method."""
 
-    def default(self, o):
+    def default(self, o: Any) -> Any:
         """The override for the default, first trying to call _to_json, otherwise
         handing off to the default JSONEncoder"""
         try:

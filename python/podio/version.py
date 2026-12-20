@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Module that facilitates working with the podio::version::Version"""
 
+from __future__ import annotations
+
+from typing import Any
+
 from podio import __version__  # pylint: disable=wrong-import-order
 
 import ROOT
@@ -14,7 +18,7 @@ from ROOT import podio  # noqa: E402 # pylint: disable=wrong-import-position
 Version = podio.version.Version
 
 
-def _str_dunder(self):
+def _str_dunder(self: Any) -> str:
     """Shim to get a more reasonable string representation"""
     return f"{self.major}.{self.minor}.{self.patch}"
 
@@ -22,8 +26,9 @@ def _str_dunder(self):
 Version.__str__ = _str_dunder
 
 
-def parse(*args):
+def parse(*args: Any) -> Any:
     """Construct a version from either a list of integers or a version string"""
+    ver_tuple: tuple[Any, ...]
     if len(args) == 1:
         if isinstance(args[0], podio.version.Version):
             return args[0]

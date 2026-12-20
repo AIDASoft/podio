@@ -6,11 +6,13 @@ import tempfile
 import os
 from textwrap import dedent
 
+from podio_gen.generator_utils import DataModel, MemberVariable
 from podio_gen.schema_evolution import (
     SchemaMigration,
     SchemaMigrationReader,
     ChangeType,
 )
+from podio_schema_evolution import DataModelComparator, SchemaEvolutionJudge
 
 
 class TestSchemaMigration(unittest.TestCase):
@@ -357,6 +359,26 @@ class TestSchemaMigrationReader(unittest.TestCase):
             self.assertEqual(migration.to_version, 2)
         finally:
             self._cleanup_temp_file(temp_file)
+
+
+class TestComponentRenameJudge(unittest.TestCase):
+    """Unit tests for component rename warnings in SchemaEvolutionJudge."""
+
+    def test_potential_component_rename_warning(self):
+        """Test that matching member names across dropped/added components warn cleanly."""
+        old_dm = DataModel(
+            components={"OldComp": {"Members": [MemberVariable(type="int", name="x")]}},
+            schema_version=1,
+        )
+        new_dm = DataModel(
+            components={"NewComp": {"Members": [MemberVariable(type="int", name="x")]}},
+            schema_version=2,
+        )
+        comparator = DataModelComparator(new_dm)
+        detected = comparator.compare(old_dm)
+        results = SchemaEvolutionJudge(new_dm).judge(old_dm, detected)
+        self.assertEqual(results.errors, [])
+        self.assertEqual(results.warnings, ["Potential rename of 'OldComp' into 'NewComp'."])
 
 
 if __name__ == "__main__":

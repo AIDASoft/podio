@@ -2,6 +2,11 @@
 """Python module for defining the basic reader interface that is used by the
 backend specific bindings"""
 
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
 from podio.frame_iterator import FrameCategoryIterator
 
 
@@ -13,19 +18,24 @@ class BaseReaderMixin:
     - _reader: The actual reader that is able to read frames
     """
 
-    def __init__(self):
+    _reader: Any
+    _is_legacy: bool
+
+    def __init__(self) -> None:
         """Initialize common members.
 
         In inheriting classes this needs to be called **after** the _reader has been
         setup.
         """
-        self._categories = tuple(s.data() for s in self._reader.getAvailableCategories())
+        self._categories: tuple[str, ...] = tuple(
+            s.data() for s in self._reader.getAvailableCategories()
+        )
         self._is_legacy = (
             self._is_legacy if hasattr(self, "_is_legacy") else False
         )  # by default assume we are not legacy
 
     @property
-    def categories(self):
+    def categories(self) -> tuple[str, ...]:
         """Get the available categories from this reader.
 
         Returns:
@@ -33,7 +43,7 @@ class BaseReaderMixin:
         """
         return self._categories
 
-    def get(self, category, coll_names=None):
+    def get(self, category: str, coll_names: Sequence[str] | None = None) -> FrameCategoryIterator:
         """Get an iterator with access functionality for a given category.
 
         Args:
@@ -50,7 +60,7 @@ class BaseReaderMixin:
         return FrameCategoryIterator(self._reader, category, coll_names)
 
     @property
-    def is_legacy(self):
+    def is_legacy(self) -> bool:
         """Whether this is a legacy file reader or not.
 
         Returns:
@@ -59,7 +69,7 @@ class BaseReaderMixin:
         return self._is_legacy
 
     @property
-    def datamodel_definitions(self):
+    def datamodel_definitions(self) -> tuple[str, ...]:
         """Get the available datamodel definitions from this reader.
 
         Returns:
@@ -69,7 +79,7 @@ class BaseReaderMixin:
             return ()
         return tuple(n.c_str() for n in self._reader.getAvailableDatamodels())
 
-    def get_datamodel_definition(self, edm_name):
+    def get_datamodel_definition(self, edm_name: str) -> str:
         """Get the datamodel definition as JSON string.
 
         Args:
@@ -83,7 +93,7 @@ class BaseReaderMixin:
             return ""
         return self._reader.getDatamodelDefinition(edm_name).data()
 
-    def current_file_version(self, edm_name=None):
+    def current_file_version(self, edm_name: str | None = None) -> Any:
         """Get the (build) version that was used to write this file
 
         If called without argument or None, the podio build version is returned

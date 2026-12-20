@@ -1,6 +1,16 @@
 #!/usr/bin/env python3
 """Module for general reading functionality."""
 
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    # BaseReaderMixin indirectly imports ROOT via Frame, so defer to type checking.
+    # pylint: disable-next=ungrouped-imports
+    from podio.base_reader import BaseReaderMixin
+
 try:
     from ROOT import TFile
     from podio import root_io
@@ -12,7 +22,7 @@ except ImportError:
 try:
     from podio import sio_io
 
-    def _is_frame_sio_file(filename):
+    def _is_frame_sio_file(filename: str) -> bool:
         """Peek into the sio file to determine whether this is a legacy file or not."""
         with open(filename, "rb") as sio_file:
             first_line = str(sio_file.readline())
@@ -22,7 +32,7 @@ try:
 
 except ImportError:
 
-    def _is_frame_sio_file(filename):
+    def _is_frame_sio_file(filename: str) -> bool:
         """Stub raising a ValueError"""
         raise ValueError(
             "podio has not been built with SIO support, "
@@ -39,7 +49,7 @@ class RootFileFormat:
     LEGACY = 2  # Legacy TTree based file
 
 
-def _determine_root_format(filename):
+def _determine_root_format(filename: str) -> int:
     """Peek into the root file to determine which flavor we have at hand."""
     file = TFile.Open(filename)
 
@@ -58,7 +68,7 @@ def _determine_root_format(filename):
     return RootFileFormat.RNTUPLE
 
 
-def get_reader(filenames):
+def get_reader(filenames: str | Sequence[str]) -> BaseReaderMixin:
     """Get an appropriate reader for the passed files.
 
     The reader is inferred from the first file if multiple are given.
@@ -85,8 +95,8 @@ def get_reader(filenames):
 
     if filename.endswith(".sio"):
         if _is_frame_sio_file(filename):
-            return sio_io.Reader(filenames)
-        return sio_io.LegacyReader(filenames)
+            return sio_io.Reader(filename)
+        return sio_io.LegacyReader(filename)
 
     if filename.endswith(".root"):
         if not _has_root:

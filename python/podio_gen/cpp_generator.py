@@ -1,23 +1,33 @@
 #!/usr/bin/env python3
 """Podio C++ class / code generator"""
 
-import sys
-import os
-from enum import IntEnum
-from collections import defaultdict
-from collections.abc import Mapping
+from __future__ import annotations
 
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from enum import IntEnum
+import os
+import sys
+from typing import Any
+
+from podio_gen.generator_base import ClassGeneratorBaseMixin, write_file_if_changed
+from podio_gen.generator_utils import (
+    DataModel,
+    DataModelJSONEncoder,
+    DataType,
+    DefinitionError,
+    MemberVariable,
+)
+from podio_gen.podio_config_reader import PodioConfigReader
 from podio_schema_evolution import (
     AddedMultiRelation,
     DataModelComparator,
-    SchemaEvolutionJudge,
-    RootIoRule,
     RenamedDataType,
     RenamedMember,
+    RootIoRule,
+    SchemaChange,
+    SchemaEvolutionJudge,
 )
-from podio_gen.podio_config_reader import PodioConfigReader
-from podio_gen.generator_base import ClassGeneratorBaseMixin, write_file_if_changed
-from podio_gen.generator_utils import DataType, DataModelJSONEncoder, DefinitionError
 
 REPORT_TEXT = """
   PODIO Data Model
@@ -124,17 +134,17 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
 
     def __init__(  # pylint: disable=too-many-arguments
         self,
-        yamlfile,
-        install_dir,
-        package_name,
-        io_handlers,
-        verbose,
-        dryrun,
-        upstream_edm,
-        old_descriptions,
-        evolution_file,
-        datamodel_version=None,
-    ):
+        yamlfile: str,
+        install_dir: str,
+        package_name: str,
+        io_handlers: Sequence[str],
+        verbose: bool,
+        dryrun: bool,
+        upstream_edm: DataModel | None,
+        old_descriptions: Sequence[str],
+        evolution_file: str | None,
+        datamodel_version: tuple[int, ...] | None = None,
+    ) -> None:
         super().__init__(
             yamlfile,
             install_dir,
@@ -144,27 +154,35 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             upstream_edm,
             datamodel_version=datamodel_version,
         )
-        self.io_handlers = io_handlers
+        self.io_handlers: Sequence[str] = io_handlers
 
         # schema evolution specific code
-        self.old_yamlfiles = old_descriptions
-        self.evolution_file = evolution_file
-        self.old_datamodels = {}  # version to old datamodel
-        self.old_components = defaultdict(list)  # names to old component versions
-        self.old_datatypes = defaultdict(list)  # names to old datatype versions
-        self.changed_components = defaultdict(list)  # components that have changed at some point
-        self.changed_datatypes = defaultdict(list)  # datatypes that have changed at some point
+        self.old_yamlfiles: Sequence[str] = old_descriptions
+        self.evolution_file: str | None = evolution_file
+        self.old_datamodels: dict[int, DataModel] = {}  # version to old datamodel
+        self.old_components: defaultdict[str, list[dict[str, Any]]] = defaultdict(
+            list
+        )  # names to old component versions
+        self.old_datatypes: defaultdict[str, list[dict[str, Any]]] = defaultdict(
+            list
+        )  # names to old datatype versions
+        self.changed_components: defaultdict[str, list[dict[str, Any]]] = defaultdict(
+            list
+        )  # components that have changed at some point
+        self.changed_datatypes: defaultdict[str, list[dict[str, Any]]] = defaultdict(
+            list
+        )  # datatypes that have changed at some point
         # a map of datatypes that are used in interfaces populated by pre_process
-        self.types_in_interfaces = {}
+        self.types_in_interfaces: dict[str, list[str]] = {}
 
-    def pre_process(self):
+    def pre_process(self) -> dict[str, Any]:
         """The necessary specific pre-processing for cpp code generation"""
         self._pre_process_schema_evolution()
         self.types_in_interfaces = self._invert_interfaces()
 
         return {}
 
-    def post_process(self, datamodel):
+    def post_process(self, datamodel: dict[str, Any]) -> None:
         """Do the cpp specific post processing"""
         self._write_edm_def_file()
 
@@ -179,11 +197,13 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
         self._write_all_collections_header()
         self._write_cmake_lists_file()
 
-    def do_process_component(self, name, component):
+    def do_process_component(
+        self, name: str, component: dict[str, Any], /
+    ) -> dict[str, Any] | None:
         """Handle everything cpp specific after the common processing of a component"""
         return self._generate_component_code(component, self.old_components.get(name, []))
 
-    def do_process_datatype(self, name, datatype):
+    def do_process_datatype(self, name: str, datatype: dict[str, Any], /) -> dict[str, Any] | None:
         """Do the cpp specific processing of a datatype"""
         data_includes = set(self._get_member_includes(datatype["Members"]))
         datatype["using_interface_types"] = self.types_in_interfaces.get(name, [])
@@ -212,7 +232,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
 
         return datatype
 
-    def _write_arrow_mapper_header(self, datamodel):
+    def _write_arrow_mapper_header(self, datamodel: dict[str, Any]) -> None:
         """A generated helper that exposes the datamodel as an Arrow schema"""
         datatypes = []
         for datatype in datamodel["datatypes"]:
@@ -232,9 +252,9 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             self._eval_template("ArrowMapper.cc.jinja2", data),
         )
 
-    def _arrow_fields(self, datatype):
+    def _arrow_fields(self, datatype: dict[str, Any]) -> list[str]:
         """Create Arrow field expressions for the members and relations of a datatype"""
-        fields = []
+        fields: list[str] = []
         fields.extend(
             self._arrow_field(member.name, self._arrow_type(member))
             for member in datatype["Members"]
@@ -253,7 +273,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
         )
         return fields
 
-    def _get_arrow_metadata(self, datatype):
+    def _get_arrow_metadata(self, datatype: dict[str, Any]) -> dict[str, Any]:
         """Get Arrow metadata mapping for a datatype."""
         return {
             "members": [self._get_member_metadata(m) for m in datatype["Members"]],
@@ -268,15 +288,16 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             ],
         }
 
-    def _get_member_metadata(self, member):
+    def _get_member_metadata(self, member: MemberVariable) -> dict[str, Any]:
         """Get Arrow metadata mapping for a member field."""
-        meta = {
+        meta: dict[str, Any] = {
             "name": member.name,
             "getter": member.getter_name(self.get_syntax),
             "is_array": member.is_array,
             "full_type": member.full_type,
         }
         if member.is_array:
+            assert member.array_type is not None
             meta["array_size"] = member.array_size
             meta["array_type"] = member.array_type
             if member.array_type in ARROW_PRIMITIVE_TYPES:
@@ -291,6 +312,8 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
                 comp = self.datamodel.components.get(comp_name) or (
                     self.upstream_edm.components.get(comp_name) if self.upstream_edm else None
                 )
+                if comp is None:
+                    raise DefinitionError(f"Unknown component '{comp_name}'")
                 meta["value_builder"] = {
                     "builder_type": "arrow::StructBuilder",
                     "arrow_array_type": "arrow::StructArray",
@@ -317,9 +340,9 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             meta["is_primitive"] = True
         return meta
 
-    def _get_vector_metadata(self, member):
+    def _get_vector_metadata(self, member: MemberVariable) -> dict[str, Any]:
         """Get Arrow metadata mapping for a vector member field."""
-        meta = {
+        meta: dict[str, Any] = {
             "name": member.name,
             "getter": member.getter_name(self.get_syntax),
             "full_type": member.full_type,
@@ -336,6 +359,8 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             comp = self.datamodel.components.get(comp_name) or (
                 self.upstream_edm.components.get(comp_name) if self.upstream_edm else None
             )
+            if comp is None:
+                raise DefinitionError(f"Unknown component '{comp_name}'")
             meta["value_builder"] = {
                 "builder_type": "arrow::StructBuilder",
                 "arrow_array_type": "arrow::StructArray",
@@ -345,7 +370,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             }
         return meta
 
-    def _get_relation_metadata(self, relation, is_mult):
+    def _get_relation_metadata(self, relation: MemberVariable, is_mult: bool) -> dict[str, Any]:
         """Get Arrow metadata mapping for a relation field."""
         return {
             "name": relation.name,
@@ -353,20 +378,21 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             "is_mult": is_mult,
         }
 
-    def _arrow_field(self, name, type_expr, nullable=False):
+    def _arrow_field(self, name: str, type_expr: str, nullable: bool = False) -> str:
         """Create a C++ arrow::field expression"""
         nullable_arg = "" if nullable else ", false"
         return f'arrow::field("{name}", {type_expr}{nullable_arg})'
 
-    def _arrow_type(self, member):
+    def _arrow_type(self, member: MemberVariable) -> str:
         """Map a parsed podio member to an Arrow C++ DataType expression"""
         if member.is_array:
+            assert member.array_type is not None
             value_type = self._arrow_type_from_name(member.array_type)
             return f"arrow::fixed_size_list({value_type}, {member.array_size})"
 
         return self._arrow_type_from_name(member.full_type)
 
-    def _arrow_type_from_name(self, type_name):
+    def _arrow_type_from_name(self, type_name: str) -> str:
         """Map a C++ type name from the datamodel to an Arrow C++ DataType expression"""
         type_name = type_name.removeprefix("::")
         if type_name in ARROW_PRIMITIVE_TYPES:
@@ -380,12 +406,12 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
 
         raise DefinitionError(f"Cannot map '{type_name}' to an Arrow type")
 
-    def _arrow_struct_type(self, members):
+    def _arrow_struct_type(self, members: list[MemberVariable]) -> str:
         """Create an Arrow struct expression for a component definition"""
         fields = [self._arrow_field(member.name, self._arrow_type(member)) for member in members]
         return "arrow::struct_({" + ", ".join(fields) + "})"
 
-    def do_process_interface(self, _, interface):
+    def do_process_interface(self, _: str, interface: dict[str, Any], /) -> dict[str, Any] | None:
         """Process an interface definition and generate the necessary code"""
         interface["include_types"] = [
             self._build_include_for_class(
@@ -397,7 +423,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
         self._fill_templates("Interface", interface)
         return interface
 
-    def do_process_link(self, _, link):
+    def do_process_link(self, _: str, link: dict[str, Any], /) -> dict[str, Any] | None:
         """Process a link definition and generate the necessary code"""
         link["include_types"] = []
         for rel in ("From", "To"):
@@ -414,7 +440,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
         self._fill_templates("LinkCollection", link)
         return link
 
-    def print_report(self):
+    def print_report(self) -> None:
         """Print a summary report about the generated code"""
         if not self.verbose:
             return
@@ -427,7 +453,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             print(summaryline)
         print()
 
-    def _preprocess_for_class(self, datatype):
+    def _preprocess_for_class(self, datatype: dict[str, Any]) -> None:
         """Do the preprocessing that is necessary for the classes and Mutable classes"""
         includes = set(datatype["includes_data"])
         fwd_declarations = defaultdict(list)
@@ -487,7 +513,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
         datatype["includes_cc"] = self._sort_includes(includes_cc)
         datatype["forward_declarations"] = fwd_declarations
 
-    def _preprocess_for_obj(self, datatype):
+    def _preprocess_for_obj(self, datatype: dict[str, Any]) -> None:
         """Do the preprocessing that is necessary for the Obj classes"""
         fwd_declarations = defaultdict(list)
         includes, includes_cc = set(), set()
@@ -516,7 +542,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
         )
         datatype["is_trivial_type"] = not non_trivial_type
 
-    def _preprocess_for_collection(self, datatype):
+    def _preprocess_for_collection(self, datatype: dict[str, Any]) -> None:
         """Do the necessary preprocessing for the collection"""
         includes_cc, includes = set(), set()
 
@@ -560,7 +586,9 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
                 header["components"] = comps
             header_contents.append(header)
 
-        def ostream_collection_header(member_header, col_width=12):
+        def ostream_collection_header(
+            member_header: Mapping[str, Any] | str, col_width: int = 12
+        ) -> str:
             """Custom filter for the jinja2 templates to handle the ostream header that is
             printed for the collections. Need this custom filter because it is easier
             to implement the content dependent width in python than in jinja2.
@@ -582,7 +610,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
         # Register the custom filter for it to become available in the templates
         self.env.filters["ostream_collection_header"] = ostream_collection_header
 
-    def _pre_process_schema_evolution(self):
+    def _pre_process_schema_evolution(self) -> None:
         """Identify components and datatypes that have changed across schema
         versions and do the necessary pre-processing to have information
         available later in the necessary format"""
@@ -595,7 +623,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
         self._identify_dropped_components()
         self._identify_renamed_datatypes()
 
-    def _regroup_old_datamodels(self, old_datamodels):
+    def _regroup_old_datamodels(self, old_datamodels: dict[int, DataModel]) -> None:
         """Re-organize the old schema into a structure that is easier to use.
 
         Create a map with the version as key and the component and datatype
@@ -608,7 +636,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             for name, datatype_def in old_model.datatypes.items():
                 self.old_datatypes[name].append({"version": version, "definition": datatype_def})
 
-    def _identify_dropped_components(self):
+    def _identify_dropped_components(self) -> None:
         """Identify components that have been dropped
 
         These need to be generated outside the main loop. Additionally, the
@@ -625,7 +653,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             most_recent_comp["generate_current_version"] = False
             self._generate_component_code(most_recent_comp, comps)
 
-    def _identify_renamed_datatypes(self):
+    def _identify_renamed_datatypes(self) -> None:
         """Generate code for datatypes that have been renamed, so that their old
         versioned data classes are available in the new dictionary for ROOT"""
         for name, changes in self.changed_datatypes.items():
@@ -640,7 +668,9 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
                     self._process_datatype(name, old_def)
                     break
 
-    def _generate_component_code(self, component, old_comp_versions):
+    def _generate_component_code(
+        self, component: dict[str, Any], old_comp_versions: list[dict[str, Any]]
+    ) -> dict[str, Any]:
         """Generate the component code for a given component definition and old
         versions of it"""
         includes = set(self._get_member_includes(component["Members"]))
@@ -657,12 +687,12 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
 
         return component
 
-    def _read_old_schemas(self):
+    def _read_old_schemas(self) -> dict[int, DataModel]:
         """Read the old datamodel schema, determine whether all evolutions are
         possible and store information about components and datatypes that
         changed.
         """
-        old_datamodels = {}
+        old_datamodels: dict[int, DataModel] = {}
         reader = PodioConfigReader()
         # Read the current model again into a "new" namespace to have it more
         # easily discerned from the "old" model
@@ -691,11 +721,12 @@ have resolvable schema evolution incompatibilities:")
                 sys.exit(-1)
 
             old_schema_version = comparison_results.old_datamodel.schema_version
+            assert old_schema_version is not None
             old_datamodels[old_schema_version] = comparison_results.old_datamodel
 
             # Store old definitions for items that have actually changed
             # TODO: Move this somewher else?  # pylint: disable=fixme
-            for change in comparison_results.schema_changes:
+            for change in comparison_results.schema_changes or []:
                 if hasattr(change, "klassname"):
                     # Handle components (both existing and removed)
                     if change.klassname in comparison_results.old_datamodel.components:
@@ -722,12 +753,12 @@ have resolvable schema evolution incompatibilities:")
 
         return old_datamodels
 
-    def _get_absent_relations(self, name, datatype):
+    def _get_absent_relations(self, name: str, datatype: dict[str, Any]) -> dict[int, list[int]]:
         """Map old schema versions to the indices of the relations that have been
         added after them, i.e. that are not stored in files of that version"""
         relations = datatype["OneToManyRelations"] + datatype["OneToOneRelations"]
         relation_names = [rel.name for rel in relations]
-        absent_relations = defaultdict(list)
+        absent_relations: defaultdict[int, list[int]] = defaultdict(list)
         for change in self.changed_datatypes.get(name, []):
             if isinstance(change["schema_change"], AddedMultiRelation):
                 absent_relations[change["version"]].append(
@@ -735,21 +766,23 @@ have resolvable schema evolution incompatibilities:")
                 )
         return dict(absent_relations)
 
-    def _invert_interfaces(self):
+    def _invert_interfaces(self) -> dict[str, list[str]]:
         """'Invert' the interfaces to have a mapping of types and their usage in
         interfaces.
 
         This is necessary to declare the interface types as friends of the
         classes they wrap in order to more easily access some internals.
         """
-        types_in_interfaces = defaultdict(list)
+        types_in_interfaces: defaultdict[str, list[str]] = defaultdict(list)
         for name, interface in self.datamodel.interfaces.items():
             for if_type in interface["Types"]:
                 types_in_interfaces[if_type.full_type].append(name)
 
         return types_in_interfaces
 
-    def _prepare_iorule_component(self, name, component, schema_change, version):
+    def _prepare_iorule_component(
+        self, name: str, component: dict[str, Any], schema_change: SchemaChange, version: int
+    ) -> RootIoRule | None:
         """Prepare the iorule for a given component schema change"""
         comp_type = DataType(name)
 
@@ -770,7 +803,9 @@ have resolvable schema evolution incompatibilities:")
 
         return None
 
-    def _prepare_iorule_datatype(self, name, definition, schema_change, version):
+    def _prepare_iorule_datatype(
+        self, name: str, definition: dict[str, Any], schema_change: SchemaChange, version: int
+    ) -> list[RootIoRule]:
         """Prepare the iorule for a given datatype schema change"""
         datatype = DataType(name)
 
@@ -813,14 +848,14 @@ have resolvable schema evolution incompatibilities:")
 
         return []
 
-    def _is_renamed_datatype(self, name):
+    def _is_renamed_datatype(self, name: str) -> bool:
         """Check if a datatype is being renamed (has a RenamedDataType schema change)"""
         for old_dtypes in self.changed_datatypes.get(name, []):
             if isinstance(old_dtypes["schema_change"], RenamedDataType):
                 return True
         return False
 
-    def _get_renamed_datatype_names(self):
+    def _get_renamed_datatype_names(self) -> list[str]:
         """Get the old names of datatypes that are being renamed"""
         names = []
         for name, changes in self.changed_datatypes.items():
@@ -830,10 +865,10 @@ have resolvable schema evolution incompatibilities:")
                     break
         return names
 
-    def _prepare_iorules(self):
+    def _prepare_iorules(self) -> list[RootIoRule]:
         """Create all the necessary I/O rules to do ROOT schema evolution
         outside of its automatic capabilities"""
-        iorules = []
+        iorules: list[RootIoRule] = []
         for name, old_comps in self.changed_components.items():
             for comp in old_comps:
                 rule = self._prepare_iorule_component(
@@ -855,7 +890,7 @@ have resolvable schema evolution incompatibilities:")
 
         return [r for r in iorules if r is not None]
 
-    def _write_cmake_lists_file(self):
+    def _write_cmake_lists_file(self) -> None:
         """Write the names of all generated header and src files into cmake lists"""
         header_files = list(f for f in self.generated_files if f.endswith(".h"))
         src_files = (f for f in self.generated_files if f.endswith(".cc"))
@@ -866,7 +901,7 @@ have resolvable schema evolution incompatibilities:")
         # reason. See https://github.com/AIDASoft/podio/issues/892
         header_files.sort(key=lambda f: (0 if "Collection.h" in f else 1, f))
 
-        def _write_list(name, target_folder, files, comment):
+        def _write_list(name: str, target_folder: str, files: Iterable[str], comment: str) -> str:
             """Write all files into a cmake variable using the target_folder as path to the
             file"""
             list_cont = []
@@ -915,7 +950,7 @@ have resolvable schema evolution incompatibilities:")
             self.any_changes,
         )
 
-    def _write_all_collections_header(self):
+    def _write_all_collections_header(self) -> None:
         """Write a header file that includes all collection headers"""
         collection_files = (
             x.split("::")[-1] + "Collection.h"
@@ -936,7 +971,7 @@ have resolvable schema evolution incompatibilities:")
             ),
         )
 
-    def _write_links_registration_file(self, links):
+    def _write_links_registration_file(self, links: dict[str, Any]) -> None:
         """Write a .cc file that registers all the link collections that were
         defined with this datamodel"""
         link_data = {"links": links, "incfolder": self.incfolder}
@@ -950,7 +985,7 @@ have resolvable schema evolution incompatibilities:")
                 self._eval_template("DatamodelLinksSIOBlock.cc.jinja2", link_data),
             )
 
-    def _write_edm_def_file(self):
+    def _write_edm_def_file(self) -> None:
         """Write the edm definition to a compile time string"""
         model_encoder = DataModelJSONEncoder()
         data = {
@@ -962,7 +997,7 @@ have resolvable schema evolution incompatibilities:")
             "datamodel_version": self.datamodel_version,
         }
 
-        def quoted_sv(string):
+        def quoted_sv(string: str) -> str:
             return f'"{string}"sv'
 
         self.env.filters["quoted_sv"] = quoted_sv
@@ -972,7 +1007,7 @@ have resolvable schema evolution incompatibilities:")
             self._eval_template("DatamodelDefinition.h.jinja2", data),
         )
 
-    def _create_selection_xml(self):
+    def _create_selection_xml(self) -> None:
         """Create the selection xml that is necessary for ROOT I/O"""
         # Collect old schema components and datatypes for dictionary generation
         old_schema_components = []
@@ -1017,9 +1052,9 @@ have resolvable schema evolution incompatibilities:")
 
         self._write_file("selection.xml", self._eval_template("selection.xml.jinja2", data))
 
-    def _get_member_includes(self, members):
+    def _get_member_includes(self, members: Sequence[MemberVariable]) -> list[str]:
         """Process all members and gather the necessary includes"""
-        includes = set()
+        includes: set[str] = set()
         includes.update(*(m.includes for m in members))
         for member in members:
             if member.is_array and not member.is_builtin_array:
@@ -1032,7 +1067,7 @@ have resolvable schema evolution incompatibilities:")
 
         return self._sort_includes(includes)
 
-    def _needs_include(self, classname) -> IncludeFrom:
+    def _needs_include(self, classname: str) -> IncludeFrom:
         """Check whether the member needs an include from within the datamodel"""
         if (
             classname in self.datamodel.components
@@ -1053,29 +1088,29 @@ have resolvable schema evolution incompatibilities:")
 
         return IncludeFrom.NOWHERE
 
-    def _build_include(self, member):
+    def _build_include(self, member: MemberVariable) -> str:
         """Return the include statement for the passed member."""
         return self._build_include_for_class(
             member.bare_type, self._needs_include(member.full_type)
         )
 
-    def _build_include_for_class(self, classname, include_from: IncludeFrom) -> str:
+    def _build_include_for_class(self, classname: str | None, include_from: IncludeFrom) -> str:
         """Return the include statement for the passed classname"""
         if include_from == IncludeFrom.INTERNAL:
             return f'#include "{self.datamodel.options["includeSubfolder"]}{classname}.h"'
-        if include_from == IncludeFrom.EXTERNAL:
+        if include_from == IncludeFrom.EXTERNAL and self.upstream_edm is not None:
             return f'#include "{self.upstream_edm.options["includeSubfolder"]}{classname}.h"'
 
         # The empty string is filtered by _sort_includes (plus it doesn't hurt in
         # the generated code)
         return ""
 
-    def _sort_includes(self, includes):
+    def _sort_includes(self, includes: Iterable[str]) -> list[str]:
         """Sort the includes in order to try to have the std includes at the bottom"""
-        package_includes = []
-        podio_includes = []
-        stl_includes = []
-        upstream_includes = []
+        package_includes: list[str] = []
+        podio_includes: list[str] = []
+        stl_includes: list[str] = []
+        upstream_includes: list[str] = []
         for include in (inc.strip() for inc in includes if inc.strip()):
             if self.package_name in include:
                 package_includes.append(include)

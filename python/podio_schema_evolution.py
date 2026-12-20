@@ -3,14 +3,17 @@
 Provides infrastructure for analyzing schema definitions for schema evolution
 """
 
-import sys
-from dataclasses import dataclass
-from typing import List
-from enum import IntEnum
+from __future__ import annotations
 
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from enum import IntEnum
+import sys
+from typing import Any
+
+from podio_gen.generator_utils import DataModel, MemberVariable
 from podio_gen.podio_config_reader import PodioConfigReader
-from podio_gen.generator_utils import DataModel
-from podio_gen.schema_evolution import SchemaMigrationReader, ChangeType
+from podio_gen.schema_evolution import ChangeType, SchemaMigrationReader
 
 # @TODO: not really a good class model here
 # this is a remnant from previous more-sophisticated setups
@@ -19,8 +22,10 @@ from podio_gen.schema_evolution import SchemaMigrationReader, ChangeType
 class SchemaChange:
     """The base class for all schema changes providing a brief description as representation"""
 
-    def __init__(self, description):
-        self.description = description
+    klassname: str
+
+    def __init__(self, description: str) -> None:
+        self.description: str = description
 
     def __str__(self) -> str:
         return self.description
@@ -32,46 +37,46 @@ class SchemaChange:
 class AddedComponent(SchemaChange):
     """Class representing an added component"""
 
-    def __init__(self, component, name):
-        self.component = component
-        self.klassname = name
+    def __init__(self, component: dict[str, Any], name: str) -> None:
+        self.component: dict[str, Any] = component
+        self.klassname: str = name
         super().__init__(f"'{self.klassname}' has been added")
 
 
 class DroppedComponent(SchemaChange):
     """Class representing a dropped component"""
 
-    def __init__(self, component, name):
-        self.component = component
-        self.klassname = name
+    def __init__(self, component: dict[str, Any], name: str) -> None:
+        self.component: dict[str, Any] = component
+        self.klassname: str = name
         super().__init__(f"'{self.klassname}' has been dropped")
 
 
 class AddedDatatype(SchemaChange):
     """Class representing an added datatype"""
 
-    def __init__(self, datatype, name):
-        self.datatype = datatype
-        self.klassname = name
+    def __init__(self, datatype: dict[str, Any], name: str) -> None:
+        self.datatype: dict[str, Any] = datatype
+        self.klassname: str = name
         super().__init__(f"'{self.klassname}' has been added")
 
 
 class DroppedDatatype(SchemaChange):
     """Class representing a dropped datatype"""
 
-    def __init__(self, datatype, name):
-        self.datatype = datatype
-        self.klassname = name
+    def __init__(self, datatype: dict[str, Any], name: str) -> None:
+        self.datatype: dict[str, Any] = datatype
+        self.klassname: str = name
         super().__init__(f"'{self.klassname}' has been dropped")
 
 
 class RenamedDataType(SchemaChange):
     """Class representing a renamed datatype"""
 
-    def __init__(self, name_old, name_new):
-        self.name_old = name_old
-        self.name_new = name_new
-        self.klassname = name_old
+    def __init__(self, name_old: str, name_new: str) -> None:
+        self.name_old: str = name_old
+        self.name_new: str = name_new
+        self.klassname: str = name_old
         super().__init__(
             f"'{self.name_new}': datatype '{self.name_old}' renamed to '{self.name_new}'."
         )
@@ -80,28 +85,28 @@ class RenamedDataType(SchemaChange):
 class AddedMember(SchemaChange):
     """Class representing an added member"""
 
-    def __init__(self, member, definition_name):
-        self.member = member
-        self.klassname = definition_name
+    def __init__(self, member: MemberVariable, definition_name: str) -> None:
+        self.member: MemberVariable = member
+        self.klassname: str = definition_name
         super().__init__(f"'{self.klassname}' has an added member '{self.member.name}'")
 
 
 class DroppedMember(SchemaChange):
     """Class representing a dropped member"""
 
-    def __init__(self, member, definition_name):
-        self.member = member
-        self.klassname = definition_name
+    def __init__(self, member: MemberVariable, definition_name: str) -> None:
+        self.member: MemberVariable = member
+        self.klassname: str = definition_name
         super().__init__(f"'{self.klassname}' has a dropped member '{self.member.name}")
 
 
 class ChangedMemberType(SchemaChange):
     """Class representing a type change in a member"""
 
-    def __init__(self, name, old_member, new_member):
-        self.old_member = old_member
-        self.new_member = new_member
-        self.klassname = name
+    def __init__(self, name: str, old_member: MemberVariable, new_member: MemberVariable) -> None:
+        self.old_member: MemberVariable = old_member
+        self.new_member: MemberVariable = new_member
+        self.klassname: str = name
         super().__init__(
             f"'{self.klassname}.{self.old_member.name}' changed type from "
             + f"{self.old_member.full_type} to {self.new_member.full_type}"
@@ -111,10 +116,10 @@ class ChangedMemberType(SchemaChange):
 class RenamedMember(SchemaChange):
     """Class representing a renamed member"""
 
-    def __init__(self, name, member_name_old, member_name_new):
-        self.member_name_old = member_name_old
-        self.member_name_new = member_name_new
-        self.klassname = name
+    def __init__(self, name: str, member_name_old: str, member_name_new: str) -> None:
+        self.member_name_old: str = member_name_old
+        self.member_name_new: str = member_name_new
+        self.klassname: str = name
         super().__init__(
             f"'{self.klassname}': member '{self.member_name_old}' renamed to "
             f"'{self.member_name_new}'."
@@ -124,54 +129,54 @@ class RenamedMember(SchemaChange):
 class AddedVectorMember(SchemaChange):
     """Class representing an added VectorMember"""
 
-    def __init__(self, member, datatype):
-        self.member = member
-        self.klassname = datatype
+    def __init__(self, member: MemberVariable, datatype: str) -> None:
+        self.member: MemberVariable = member
+        self.klassname: str = datatype
         super().__init__(f"'{self.klassname}' has added a VectorMember '{self.member}'")
 
 
 class DroppedVectorMember(SchemaChange):
     """Class representing a dropped VectorMember"""
 
-    def __init__(self, member, datatype):
-        self.member = member
-        self.klassname = datatype
+    def __init__(self, member: MemberVariable, datatype: str) -> None:
+        self.member: MemberVariable = member
+        self.klassname: str = datatype
         super().__init__(f"'{self.klassname}' has a dropped VectorMember '{self.member.name}")
 
 
 class AddedSingleRelation(SchemaChange):
     """Class representing an added OneToOneRelation"""
 
-    def __init__(self, member, datatype):
-        self.member = member
-        self.klassname = datatype
+    def __init__(self, member: MemberVariable, datatype: str) -> None:
+        self.member: MemberVariable = member
+        self.klassname: str = datatype
         super().__init__(f"'{self.klassname}' has added a OneToOneRelation '{self.member.name}'")
 
 
 class DroppedSingleRelation(SchemaChange):
     """Class representing a dropped OneToOneRelation"""
 
-    def __init__(self, member, datatype):
-        self.member = member
-        self.klassname = datatype
+    def __init__(self, member: MemberVariable, datatype: str) -> None:
+        self.member: MemberVariable = member
+        self.klassname: str = datatype
         super().__init__(f"'{self.klassname}' has dropped a OneToOneRelation '{self.member.name}'")
 
 
 class AddedMultiRelation(SchemaChange):
     """Class representing an added OneToManyRelation"""
 
-    def __init__(self, member, datatype):
-        self.member = member
-        self.klassname = datatype
+    def __init__(self, member: MemberVariable, datatype: str) -> None:
+        self.member: MemberVariable = member
+        self.klassname: str = datatype
         super().__init__(f"'{self.klassname}' has added a OneToManyRelation '{self.member.name}'")
 
 
 class DroppedMultiRelation(SchemaChange):
     """Class representing a dropped OneToManyRelation"""
 
-    def __init__(self, member, datatype):
-        self.member = member
-        self.klassname = datatype
+    def __init__(self, member: MemberVariable, datatype: str) -> None:
+        self.member: MemberVariable = member
+        self.klassname: str = datatype
         super().__init__(
             f"'{self.klassname}' has dropped a OneToManyRelation '{self.member.name}'"
         )
@@ -194,12 +199,12 @@ class ComparisonResults:
     """Class grouping the results of a datamodel comparison"""
 
     old_datamodel: DataModel
-    warnings: List[str]
-    errors: List[str]
-    schema_changes: List[SchemaChange] = None
+    warnings: list[str]
+    errors: list[str]
+    schema_changes: list[SchemaChange] | None = None
 
 
-def sio_filter(schema_changes):
+def sio_filter(schema_changes: list[SchemaChange]) -> list[SchemaChange]:
     """
     Checks what is required/supported for the SIO backend
 
@@ -209,14 +214,14 @@ def sio_filter(schema_changes):
     return schema_changes
 
 
-def root_filter(schema_changes):
+def root_filter(schema_changes: list[SchemaChange]) -> list[SchemaChange]:
     """
     Checks what is required/supported for the ROOT backend
 
     At this point in time we are only interested in renames.
     Everything else will be done by ROOT automatically
     """
-    relevant_schema_changes = []
+    relevant_schema_changes: list[SchemaChange] = []
     for schema_change in schema_changes:
         if isinstance(schema_change, (RenamedMember, RenamedDataType)):
             relevant_schema_changes.append(schema_change)
@@ -244,18 +249,20 @@ class SchemaEvolutionJudge:
         HANDLED = 1
         UNHANDLED = 2
 
-    def __init__(self, new_datamodel, evolution_file=None):
-        self.datamodel_new = new_datamodel
-        self.evolution_file = evolution_file
-        self.read_schema_changes = []
+    def __init__(self, new_datamodel: DataModel, evolution_file: str | None = None) -> None:
+        self.datamodel_new: DataModel = new_datamodel
+        self.evolution_file: str | None = evolution_file
+        self.read_schema_changes: list[SchemaChange] = []
 
         if self.evolution_file:
             self.read_schema_changes = self._read_evolution_file()
 
-    def judge(self, old_datamodel, detected_schema_changes) -> ComparisonResults:
+    def judge(
+        self, old_datamodel: DataModel, detected_schema_changes: list[SchemaChange]
+    ) -> ComparisonResults:
         """Apply heuristics to detected schema changes and return analysis results"""
-        warnings = []
-        errors = []
+        warnings: list[str] = []
+        errors: list[str] = []
 
         schema_changes, warnings, errors = self._heuristics(
             old_datamodel, detected_schema_changes, self.read_schema_changes, warnings, errors
@@ -268,7 +275,13 @@ class SchemaEvolutionJudge:
             schema_changes=schema_changes,
         )
 
-    def check_rename(self, added_member, dropped_member, schema_changes, read_schema_changes):
+    def check_rename(
+        self,
+        added_member: AddedMember,
+        dropped_member: DroppedMember,
+        schema_changes: list[SchemaChange],
+        read_schema_changes: list[SchemaChange],
+    ) -> RenameResult:
         """Check whether this pair of addition / removal could be a rename and
         return True if it is found in the renamings and false otherwise"""
         if added_member.member.full_type != dropped_member.member.full_type:
@@ -291,10 +304,12 @@ class SchemaEvolutionJudge:
 
         return self.RenameResult.UNHANDLED
 
-    def filter_types_with_adds_and_drops(self, added_members, dropped_members):
+    def filter_types_with_adds_and_drops(
+        self, added_members: list[AddedMember], dropped_members: list[DroppedMember]
+    ) -> list[tuple[AddedMember, DroppedMember]]:
         """Filter all additions and removals and return pairs of additions /
         removals that happen on the same datatype"""
-        filtered_list = []
+        filtered_list: list[tuple[AddedMember, DroppedMember]] = []
         for dropped_member in dropped_members:
             for added_member in added_members:
                 if dropped_member.klassname == added_member.klassname:
@@ -304,12 +319,12 @@ class SchemaEvolutionJudge:
 
     def heuristics_members(
         self,
-        added_members,
-        dropped_members,
-        schema_changes,
-        read_schema_changes,
-        warnings,
-    ):
+        added_members: list[AddedMember],
+        dropped_members: list[DroppedMember],
+        schema_changes: list[SchemaChange],
+        read_schema_changes: list[SchemaChange],
+        warnings: list[str],
+    ) -> list[str]:
         """make analysis of member changes in a given data type"""
         same_type_adds_drops = self.filter_types_with_adds_and_drops(
             added_members, dropped_members
@@ -332,12 +347,12 @@ class SchemaEvolutionJudge:
 
     def _heuristics(
         self,
-        old_datamodel,
-        detected_schema_changes,
-        read_schema_changes,
-        warnings,
-        errors,
-    ):
+        old_datamodel: DataModel,
+        detected_schema_changes: list[SchemaChange],
+        read_schema_changes: list[SchemaChange],
+        warnings: list[str],
+        errors: list[str],
+    ) -> tuple[list[SchemaChange], list[str], list[str]]:
         """make an analysis of the data model changes:
         - check which can be auto-resolved
         - check which need extra information from the user
@@ -359,8 +374,8 @@ class SchemaEvolutionJudge:
             warnings,
         )
 
-        for change in (c for c in schema_changes if isinstance(c, self.unsupported_changes)):
-            errors.append(f"Unsupported schema change: {change}")
+        for unsupported in (c for c in schema_changes if isinstance(c, self.unsupported_changes)):
+            errors.append(f"Unsupported schema change: {unsupported}")
 
         # are the member changes actually supported/supportable?
         changed_members = [
@@ -399,7 +414,7 @@ class SchemaEvolutionJudge:
             "OneToManyRelations",
         )
 
-        def _member_signature(datatype_definition):
+        def _member_signature(datatype_definition: dict[str, Any]) -> set[tuple[str, str]]:
             """Build a set of (name, full_type) tuples for all member fields of a datatype"""
             sig = set()
             for field in _MEMBER_FIELDS:
@@ -428,6 +443,13 @@ class SchemaEvolutionJudge:
                         schema_changes.append(renamed)
 
         # are there dropped/added component pairs that could be interpreted as rename?
+        self._check_component_renames(schema_changes, warnings)
+
+        return schema_changes, warnings, errors
+
+    @staticmethod
+    def _check_component_renames(schema_changes: list[SchemaChange], warnings: list[str]) -> None:
+        """Warn about dropped and added components with matching member names."""
         dropped_components = [
             change for change in schema_changes if isinstance(change, DroppedComponent)
         ]
@@ -435,33 +457,39 @@ class SchemaEvolutionJudge:
             change for change in schema_changes if isinstance(change, AddedComponent)
         ]
 
-        for dropped in dropped_components:
-            dropped_members = {member.name: member for member in dropped.component["Members"]}
-            for added in added_components:
-                added_members = {member.name: member for member in added.component["Members"]}
-                if set(dropped_members.keys()) == set(added_members.keys()):
-                    warnings.append(f"Potential rename of '{dropped.name}' into '{added.name}'.")
+        for dropped_comp in dropped_components:
+            dropped_comp_members = {
+                member.name: member for member in dropped_comp.component["Members"]
+            }
+            for added_comp in added_components:
+                added_comp_members = {
+                    member.name: member for member in added_comp.component["Members"]
+                }
+                if set(dropped_comp_members.keys()) == set(added_comp_members.keys()):
+                    warnings.append(
+                        f"Potential rename of '{dropped_comp.klassname}' into "
+                        f"'{added_comp.klassname}'."
+                    )
 
-        return schema_changes, warnings, errors
-
-    def _read_evolution_file(self):
+    def _read_evolution_file(self) -> list[SchemaChange]:
         """read and parse evolution file"""
-        read_schema_changes = []
+        read_schema_changes: list[SchemaChange] = []
+        assert self.evolution_file is not None
 
         migrations = SchemaMigrationReader.read_yaml(self.evolution_file)
 
         for klassname, migration_list in migrations.items():
             for migration in migration_list:
                 if migration.type == ChangeType.RENAME_MEMBER:
-                    schema_change = RenamedMember(
-                        klassname, migration.details["from"], migration.details["to"]
+                    read_schema_changes.append(
+                        RenamedMember(
+                            klassname, migration.details["from"], migration.details["to"]
+                        )
                     )
-                    read_schema_changes.append(schema_change)
                 elif migration.type == ChangeType.RENAME_DATATYPE:
-                    schema_change = RenamedDataType(
-                        migration.details["from"], migration.details["to"]
+                    read_schema_changes.append(
+                        RenamedDataType(migration.details["from"], migration.details["to"])
                     )
-                    read_schema_changes.append(schema_change)
 
         return read_schema_changes
 
@@ -472,20 +500,20 @@ class DataModelComparator:
     """
 
     def __init__(self, new_datamodel: DataModel) -> None:
-        self.datamodel_new = new_datamodel
+        self.datamodel_new: DataModel = new_datamodel
 
-    def compare(self, old_datamodel: DataModel) -> List[SchemaChange]:
+    def compare(self, old_datamodel: DataModel) -> list[SchemaChange]:
         """execute the comparison between the new datamodel and the old one"""
 
-        detected_schema_changes = []
+        detected_schema_changes: list[SchemaChange] = []
         detected_schema_changes.extend(self._compare_components(old_datamodel))
         detected_schema_changes.extend(self._compare_datatypes(old_datamodel))
 
         return detected_schema_changes
 
-    def _compare_components(self, old_datamodel):
+    def _compare_components(self, old_datamodel: DataModel) -> list[SchemaChange]:
         """compare component definitions of old and new datamodel"""
-        detected_schema_changes = []
+        detected_schema_changes: list[SchemaChange] = []
         # first check for dropped, added and kept components
         added_components, dropped_components, kept_components = self._compare_keys(
             self.datamodel_new.components.keys(), old_datamodel.components.keys()
@@ -511,9 +539,9 @@ class DataModelComparator:
 
         return detected_schema_changes
 
-    def _compare_datatypes(self, old_datamodel):
+    def _compare_datatypes(self, old_datamodel: DataModel) -> list[SchemaChange]:
         """compare datatype definitions of old and new datamodel"""
-        detected_schema_changes = []
+        detected_schema_changes: list[SchemaChange] = []
         # first check for dropped, added and kept components
         added_types, dropped_types, kept_types = self._compare_keys(
             self.datamodel_new.datatypes.keys(), old_datamodel.datatypes.keys()
@@ -571,15 +599,15 @@ class DataModelComparator:
 
     def _compare_members(
         self,
-        definitions,
-        first,
-        second,
-        category,
-        added_change=AddedMember,
-        dropped_change=DroppedMember,
-    ):
+        definitions: Iterable[str],
+        first: dict[str, Any],
+        second: dict[str, Any],
+        category: str,
+        added_change: Callable[[MemberVariable, str], SchemaChange] = AddedMember,
+        dropped_change: Callable[[MemberVariable, str], SchemaChange] = DroppedMember,
+    ) -> list[SchemaChange]:
         """compare member definitions in old and new datamodel"""
-        detected_schema_changes = []
+        detected_schema_changes: list[SchemaChange] = []
         for name in definitions:
             # we are only interested in members not the extracode
             members1 = {member.name: member for member in first[name][category]}
@@ -604,34 +632,40 @@ class DataModelComparator:
         return detected_schema_changes
 
     @staticmethod
-    def _compare_keys(keys1, keys2):
+    def _compare_keys(
+        keys1: Iterable[str], keys2: Iterable[str]
+    ) -> tuple[set[str], set[str], set[str]]:
         """compare keys of two given dicts. return added, dropped and overlapping keys"""
         added = set(keys1).difference(keys2)
         dropped = set(keys2).difference(keys1)
         kept = set(keys1).intersection(keys2)
         return added, dropped, kept
 
-    def get_changed_schemata(self, results, schema_filter=None):
+    def get_changed_schemata(
+        self,
+        results: ComparisonResults,
+        schema_filter: Callable[[list[SchemaChange]], list[SchemaChange]] | None = None,
+    ) -> dict[str, list[SchemaChange]]:
         """return the schemata which actually changed"""
+        schema_changes = results.schema_changes or []
         if schema_filter:
-            schema_changes = schema_filter(results.schema_changes)
-        else:
-            schema_changes = results.schema_changes
-        changed_klasses = {}
+            schema_changes = schema_filter(schema_changes)
+        changed_klasses: dict[str, list[SchemaChange]] = {}
         for schema_change in schema_changes:
             changed_klass = changed_klasses.setdefault(schema_change.klassname, [])
             changed_klass.append(schema_change)
         return changed_klasses
 
-    def print_comparison(self, results):
+    def print_comparison(self, results: ComparisonResults) -> bool:
         """print the result of the datamodel comparison"""
         print(
             f"Comparing datamodel versions {self.datamodel_new.schema_version}"
             f" and {results.old_datamodel.schema_version}"
         )
 
-        print(f"Detected {len(results.schema_changes)} schema changes:")
-        for change in results.schema_changes:
+        schema_changes = results.schema_changes or []
+        print(f"Detected {len(schema_changes)} schema changes:")
+        for change in schema_changes:
             print(f" - {change}")
 
         if len(results.warnings) > 0:

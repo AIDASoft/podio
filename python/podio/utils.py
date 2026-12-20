@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """utility functionality for podio"""
 
-import os
+from __future__ import annotations
+
 from collections.abc import Iterable
+import os
 from pathlib import Path
 
 from ROOT import podio
 
 
-def convert_to_str_paths(filenames):
+def convert_to_str_paths(
+    filenames: str | Path | Iterable[str | Path],
+) -> list[str]:
     """Converts filenames to string paths, handling both string and pathlib.Path objects and
        iterables of such objects.
 
@@ -26,7 +30,7 @@ def convert_to_str_paths(filenames):
     return [os.fspath(filenames)]
 
 
-def expand_glob(pattern):
+def expand_glob(pattern: str) -> list[str]:
     """
     Expands a given glob pattern into a list of matching file paths.
 

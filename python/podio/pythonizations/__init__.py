@@ -1,12 +1,15 @@
 """cppyy pythonizations for podio"""
 
+from __future__ import annotations
+
 from importlib import import_module
-from pkgutil import iter_modules
 from os import path
+from pkgutil import iter_modules
+
 from .utils.pythonizer import Pythonizer
 
 
-def load_pythonizations(namespace):
+def load_pythonizations(namespace: str) -> None:
     """Register all available pythonizations for a given namespace"""
     pythonizations_dir = path.dirname(__file__)
     # find only direct submodules of the current module
