@@ -369,6 +369,40 @@ TEST_CASE("VariadicCreate", "[basics]") {
   REQUIRE(variadic_cluster.Clusters(0) == normal_cluster);
 }
 
+TEST_CASE("Create from an existing object", "[basics][relations]") {
+  ExampleHitCollection hits;
+  const auto hit = hits.create();
+  ExampleClusterCollection source;
+  auto original = source.create(42.f);
+  original.addHits(hit);
+
+  ExampleClusterCollection destination;
+  destination.setID(7);
+  const auto copyFromMutable = destination.create(original);
+  auto copy = destination.create(std::as_const(source)[0]);
+
+  REQUIRE(destination.size() == 2);
+  REQUIRE(copyFromMutable == destination[0]);
+  REQUIRE(copy == destination[1]);
+  REQUIRE(copy.id().collectionID == destination.getID());
+  REQUIRE(copy.id().index == 1);
+  REQUIRE(copy.energy() == original.energy());
+  REQUIRE(copy.Hits_size() == 1);
+  REQUIRE(copy.Hits(0) == hit);
+
+  copy.energy(17.f);
+  copy.addHits(hit);
+  REQUIRE(original.energy() == 42.f);
+  REQUIRE(original.Hits_size() == 1);
+
+  ExampleClusterCollection subset;
+  subset.setSubsetCollection();
+  REQUIRE_THROWS_AS(subset.create(original), std::logic_error);
+  REQUIRE(subset.empty());
+  REQUIRE_THROWS_AS(destination.create(ExampleCluster::makeEmpty()), std::invalid_argument);
+  REQUIRE(destination.size() == 2);
+}
+
 TEST_CASE("write_buffer", "[basics][io]") {
   auto coll = ExampleHitCollection();
   auto hit1 = coll.create(0x42ULL, 0., 0., 0., 0.);
