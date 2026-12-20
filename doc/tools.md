@@ -48,8 +48,9 @@ PODIO.
 
 ## Merging files: `podio-merge-files`
 `podio-merge-files` is a command-line tool for merging multiple PODIO files
-(both TTree and RNTuple formats) into a single output file. It preserves all
-data categories and offers flexible handling of metadata:
+(TTree, RNTuple, SIO and Arrow/Parquet formats) into a single output file. For
+Arrow/Parquet the inputs and the output are `.podio_parquet` directories. It
+preserves all data categories and offers flexible handling of metadata:
 - `--metadata=first` (default): include only metadata from the first input file.
 - `--metadata=all`: include metadata from all input files.
 - `--metadata=none`: omit metadata in the merged file.
@@ -66,6 +67,7 @@ Example usage:
 
 ```
 podio-merge-files --output-file merged.root file1.root file2.root file3.root
+podio-merge-files --output-file merged.podio_parquet dir1.podio_parquet dir2.podio_parquet
 ```
 
 ## Converting between ROOT TTrees and RNTuples: `podio-ttree-to-rntuple`
