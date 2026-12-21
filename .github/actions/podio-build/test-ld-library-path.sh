@@ -49,4 +49,3 @@ done
 } | xargs -r realpath | xargs -r dirname \
   | grep -Ev '^(/usr)?/lib(32|64|x32)?(/[^/]+-linux-gnu[^/]*)?$' \
   | awk '!seen[$0]++' | paste -sd:
-  
