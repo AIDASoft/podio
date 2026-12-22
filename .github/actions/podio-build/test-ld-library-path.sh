@@ -33,12 +33,19 @@ for lib in libsio.so libarrow.so libparquet.so; do
   [ -n "${match}" ] && libs+=("${match}")
 done
 
-# The libraries themselves and everything they (and the python interpreter)
-# depend on. The default system library directories are searched by the dynamic
-# linker anyway
+# Collect dependencies of the tools used for code generation when available.
+tools=()
+for tool in python3 clang-format; do
+  if tool_path=$(command -v "${tool}"); then
+    tools+=("${tool_path}")
+  fi
+done
+
+# Include the libraries themselves and the dependencies of the libraries and
+# tools. The dynamic linker already searches the default system directories.
 {
   [ ${#libs[@]} -eq 0 ] || printf '%s\n' "${libs[@]}"
-  { ldd "${libs[@]}" "$(command -v python3)" || true; } | awk '$2 == "=>" && $3 ~ /^\// { print $3 }'
+  { ldd "${libs[@]}" "${tools[@]}" || true; } | awk '$2 == "=>" && $3 ~ /^\// { print $3 }'
 } | xargs -r realpath | xargs -r dirname \
   | grep -Ev '^(/usr)?/lib(32|64|x32)?(/[^/]+-linux-gnu[^/]*)?$' \
   | awk '!seen[$0]++' | paste -sd:
