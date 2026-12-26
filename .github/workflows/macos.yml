@@ -1,0 +1,110 @@
+name: macos
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Nightlies
+          - platform: dev3/arm64-mac15-clang170-opt
+            os: macos-15
+          - platform: dev4/arm64-mac15-clang170-opt
+            os: macos-15
+
+          # Releases
+          - platform: LCG_110/arm64-mac26-clang170-opt
+            os: macos-26
+          - platform: LCG_110/arm64-mac15-clang170-opt
+            os: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The podio-build action cannot be used here, since it (and the version
+      # of the cvmfs action it uses) is specific to the containerized linux
+      # builds. There is no automount on macOS, so all repositories have to be
+      # listed explicitly (run-lcg-view checks for geant4.cern.ch).
+      - uses: cvmfs-contrib/github-action-cvmfs@6d6f483b3625214f88977d62575b69a55d21828e # main
+        with:
+          cvmfs_repositories: sft.cern.ch,sft-nightlies.cern.ch,geant4.cern.ch
+      - uses: key4hep/key4hep-actions/cache-external-data@main
+      # run-lcg-view only takes care of caching ccache for linux
+      - name: Configure ccache caching
+        run: echo "NOW=$(date +'%Y-%m-%d')" >> "${GITHUB_ENV}"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: ccache-restore
+        with:
+          path: ~/.cache/ccache
+          key: ccache-macos-${{ matrix.platform }}-${{ env.NOW }}
+          restore-keys: |
+            ccache-macos-${{ matrix.platform }}-
+      - uses: aidasoft/run-lcg-view@1a2976ca736594a0e7b64871643869b331ebf4e1 # main
+        with:
+          release-platform: ${{ matrix.platform }}
+          # NOTE: On macOS the payload is run natively with zsh
+          run: |
+            export CCACHE_DIR=${HOME}/.cache/ccache
+
+            echo "::group::Setup"
+            # Make sure that cling uses an SDK that matches the one ROOT has
+            # been built with
+            source .github/scripts/select_macos_sdk.sh
+            clang++ --version
+            # The views contain a podio installation and DYLD_LIBRARY_PATH
+            # takes precedence over the rpath of the binaries in the build tree
+            export DYLD_LIBRARY_PATH=${PWD}/build/src:${DYLD_LIBRARY_PATH}
+            echo "::endgroup::"
+
+            echo "::group::Configure podio"
+            # std::jthread (used in the tests) is still experimental in the
+            # libc++ of Apple clang 17
+            cmake --preset ci-build \
+              -DCMAKE_CXX_FLAGS="-fdiagnostics-color=always -Werror -Wno-error=deprecated-declarations -fexperimental-library"
+            echo "::endgroup::"
+
+            echo "::group::Build podio"
+            cmake --build --preset ci-build
+            ccache --show-stats
+            echo "::endgroup::"
+
+            echo "::group::Test podio"
+            ctest --preset ci-build --parallel $(sysctl -n hw.ncpu)
+            echo "::endgroup::"
+
+            echo "::group::Install podio"
+            cmake --build --preset ci-build --target install
+            echo "::endgroup::"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: >-
+          ${{ !cancelled()
+              && !startsWith(github.event_name, 'pull_request')
+              && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.ccache-restore.outputs.cache-primary-key }}
+
+  # Single job that can be used as required check, independent of the matrix
+  macos-ok:
+    if: always()
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that all jobs succeeded
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
