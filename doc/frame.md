@@ -23,7 +23,7 @@ template<typename T>
 void putParameter(const std::string& name, T value);
 
 template<typename T>
-const T& getParameter(const std::string);
+std::optional<T> getParameter(const std::string& key) const;
 };
 ```
 In this case there are two ways to get collection data into the `Frame`
@@ -33,7 +33,7 @@ In this case there are two ways to get collection data into the `Frame`
 In both cases, if you passed in a named variable, the user is left with a *moved-from object*, which has to be in a *valid but indefinite* state, and cannot be used afterwards.
 Some compilers and static code analysis tools are able to detect the accidental usage of *moved-from* objects.
 
-For putting in parameters the basic principle is very similar, with the major difference being, that for *trivial* types `getParameter` will actually return by value.
+`getParameter<T>` returns a `std::optional<T>` that is empty if the key is missing. This lets you distinguish a missing parameter from a stored value such as `0`.
 
 For all use cases there is a concept requirement to ensure that only valid collections and valid parameter types can actually be used.
 Additional checks also make sure that it is impossible to put in collections without handing over ownership to the `Frame`.
