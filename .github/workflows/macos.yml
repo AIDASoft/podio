@@ -61,8 +61,17 @@ jobs:
           run: |
             export CCACHE_DIR=${HOME}/.cache/ccache
 
-            echo "::group::Configure podio"
+            echo "::group::Setup"
+            # Make sure that cling uses an SDK that matches the one ROOT has
+            # been built with
+            source .github/scripts/select_macos_sdk.sh
             clang++ --version
+            # The views contain a podio installation and DYLD_LIBRARY_PATH
+            # takes precedence over the rpath of the binaries in the build tree
+            export DYLD_LIBRARY_PATH=${PWD}/build/src:${DYLD_LIBRARY_PATH}
+            echo "::endgroup::"
+
+            echo "::group::Configure podio"
             cmake --preset ci-build
             echo "::endgroup::"
 
