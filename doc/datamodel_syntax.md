@@ -98,6 +98,9 @@ For describing physics quantities it is important to know their units. Thus it i
       <type> <name>{<default-value>} [<unit>] // <comment>
 ```
 
+A unit can contain letters, digits and any of `_ * / ^ . - ( )`, e.g. `[GeV]`, `[1/mm]` or `[mm^-1]`.
+Whitespace is not allowed, and neither are plain integers, e.g. `[3]`, to avoid confusion with c-style arrays.
+
 ### Definition of references between objects:
 There can be one-to-one-relations and one-to-many relations being stored in a particular class. This happens either in the `OneToOneRelations` or `OneToManyRelations` section of the data definition. The definition has again the form:
 

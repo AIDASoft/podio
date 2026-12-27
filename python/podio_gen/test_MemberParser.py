@@ -298,6 +298,44 @@ class MemberParserTest(unittest.TestCase):
         self.assertEqual(parsed.unit, "GeV")
         self.assertEqual(parsed.default_val, "42")
 
+        for unit in ("mm^2", "1/mm", "mm^-1", "kg*m/s^2", "1/(GeV*s)", "0.1mm"):
+            for definition in ("float var", "float var{42}", "std::array<float, 2> var"):
+                for require_description in (True, False):
+                    with self.subTest(
+                        unit=unit, definition=definition, require_description=require_description
+                    ):
+                        parsed = parser.parse(
+                            f"{definition} [{unit}] // some [other] text", require_description
+                        )
+                        self.assertEqual(parsed.name, "var")
+                        self.assertEqual(parsed.unit, unit)
+                        self.assertEqual(parsed.description, "some [other] text")
+
+                with self.subTest(unit=unit, definition=definition):
+                    parsed = parser.parse(f"{definition} [{unit}]", False)
+                    self.assertEqual(parsed.unit, unit)
+                    self.assertEqual(parsed.description, "")
+
+    def test_parse_no_silent_loss(self):
+        """Test that definitions that cannot be parsed completely are rejected,
+        also if no description is required"""
+        parser = MemberParser()
+
+        for definition in (
+            "float var [1 / mm] // whitespace in unit",
+            "float var [mm] [rad] // two units",
+            "float var [mm // no closing bracket",
+            "float var [] // empty unit",
+            "float var[3] // c-style array",
+            "float var [mm] missing comment marker",
+            "float var{} // empty default value",
+            "std::array<float, 2> var [1 / mm]",
+        ):
+            for require_description in (True, False):
+                with self.subTest(definition=definition, require_description=require_description):
+                    with self.assertRaisesRegex(DefinitionError, "Units can only contain"):
+                        parser.parse(definition, require_description)
+
     def test_string_representation(self):
         """Test that the string representation that is used in the jinja2 templates
         includes the default initialization"""
