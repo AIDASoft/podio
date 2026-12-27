@@ -438,11 +438,13 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
 
         for member in datatype["Members"]:
             if self.expose_pod_members and not member.is_builtin and not member.is_array:
-                member.sub_members = self.datamodel.components[member.full_type]["Members"]
+                member.sub_members = self._get_definition(member.full_type, "components")["Members"]
 
         for relation in datatype["OneToOneRelations"]:
             if self._is_in(relation.full_type, "interfaces"):
-                relation.interface_types = self.datamodel.interfaces[relation.full_type]["Types"]
+                relation.interface_types = self._get_definition(relation.full_type, "interfaces")[
+                    "Types"
+                ]
             if self._needs_include(relation.full_type):
                 fwd_declarations[relation.namespace].append(relation.bare_type)
                 fwd_declarations[relation.namespace].append(f"Mutable{relation.bare_type}")
@@ -454,7 +456,9 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
 
         for relation in datatype["OneToManyRelations"]:
             if self._is_in(relation.full_type, "interfaces"):
-                relation.interface_types = self.datamodel.interfaces[relation.full_type]["Types"]
+                relation.interface_types = self._get_definition(relation.full_type, "interfaces")[
+                    "Types"
+                ]
             if self._needs_include(relation.full_type):
                 includes.add(self._build_include(relation))
 
@@ -555,8 +559,9 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
         header_contents = []
         for member in datatype["Members"]:
             header = {"name": member.name}
-            if member.full_type in self.datamodel.components:
-                comps = [c.name for c in self.datamodel.components[member.full_type]["Members"]]
+            if self._is_in(member.full_type, "components"):
+                component = self._get_definition(member.full_type, "components")
+                comps = [c.name for c in component["Members"]]
                 header["components"] = comps
             header_contents.append(header)
 

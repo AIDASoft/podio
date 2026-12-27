@@ -397,6 +397,25 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             upstream_dm,
         )
 
+    def test_datatype_upstream_component_exposed(self):
+        """Test that members of upstream components are checked if they are exposed"""
+        options = {"exposePODMembers": True}
+        upstream_dm = make_dm(self.valid_component, {})
+
+        datatype = deepcopy(self.valid_datatype)
+        datatype["DataType"]["Members"] = [MemberVariable(type="Component", name="aComponent")]
+        self._assert_no_exception(
+            DefinitionError,
+            "{} should allow to expose the members of upstream components",
+            self.validate,
+            make_dm({}, datatype, options=options),
+            upstream_dm,
+        )
+
+        datatype["DataType"]["Members"].append(MemberVariable(type="float", name="aFloat"))
+        with self.assertRaises(DefinitionError):
+            self.validate(make_dm({}, datatype, options=options), upstream_dm)
+
     def test_component_invalid_upstream(self):
         """Test that a component does not pass if it is not available upstream or in the
         current definition"""
