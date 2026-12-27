@@ -322,3 +322,11 @@ class ClassGeneratorBaseMixin:
                 getattr(self.upstream_edm, category)
             )
         return classname in all_classes
+
+    def _get_definition(self, classname, category):
+        """Get the definition of a class of the category (components, datatypes,
+        interfaces) from the datamodel or from the upstream datamodel"""
+        definitions = getattr(self.datamodel, category)
+        if classname in definitions:
+            return definitions[classname]
+        return getattr(self.upstream_edm, category)[classname]
