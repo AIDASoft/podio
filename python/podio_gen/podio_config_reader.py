@@ -36,8 +36,10 @@ class MemberParser:
     name_str = r"([a-zA-Z_]+\w*)"
     name_re = re.compile(name_str)
 
-    # Units are given in square brackets
-    unit_str = r"(?:\[([a-zA-Z_*\/^]+\w*)\])?"
+    # Units are given in square brackets and can contain letters, digits and any
+    # of _ * / ^ . - ( ). Plain integers are not units, but most likely an attempt
+    # at declaring a c-style array
+    unit_str = r"(?:\[(?!\d+\])([\w*\/^.()-]+)\])?"
     unit_re = re.compile(unit_str)
 
     # Comments can be anything after //
@@ -56,9 +58,10 @@ class MemberParser:
     )
     member_re = re.compile(rf" *{type_str} +{name_str} *{def_val_str} *{unit_str} *{comment_str}")
 
-    # For cases where we don't require a description
-    bare_member_re = re.compile(rf" *{type_str} +{name_str} *{def_val_str} *{unit_str}")
-    bare_array_re = re.compile(rf" *{array_str} +{name_str} *{def_val_str} *{unit_str}")
+    # For cases where we don't require a description. These have to match until the
+    # end to make sure that nothing that cannot be parsed is silently dropped
+    bare_member_re = re.compile(rf" *{type_str} +{name_str} *{def_val_str} *{unit_str}\s*$")
+    bare_array_re = re.compile(rf" *{array_str} +{name_str} *{def_val_str} *{unit_str}\s*$")
 
     @staticmethod
     def _parse_with_regexps(string, regexps_callbacks):
@@ -69,7 +72,10 @@ class MemberParser:
             if result:
                 return callback(result)
         raise DefinitionError(
-            f"'{string}' is not a valid member definition. Check syntax of the member definition."
+            f"'{string}' is not a valid member definition. "
+            "Check syntax of the member definition.\n"
+            "Correct Syntax: <type> <name>{<default-value>} [<unit>] // <comment>\n"
+            "Units can only contain letters, digits and _ * / ^ . - ( )"
         )
 
     @staticmethod
