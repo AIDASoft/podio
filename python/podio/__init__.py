@@ -6,49 +6,53 @@ from .__version__ import __version__
 # error if libpodio.so is not found but work if it's found
 try:
     from ROOT import podio  # noqa: F401
+except ModuleNotFoundError as exc:
+    if exc.name != "ROOT":
+        raise
 except ImportError:
     print(
         "Unable to load podio via ROOT. podio may have built without ROOT support"
         " or libpodio is not on LD_LIBRARY_PATH."
     )
 
-from .frame import Frame
-from .link_navigator import LinkNavigator, ReturnFrom, ReturnTo, LinkCollection
-from . import reading, version
-
-try:
-    from . import root_io  # noqa: F401
-except ImportError:
-    pass
-
-try:
-    # We try to import the sio bindings which may fail if ROOT is not able to
-    # load the dictionary. In this case they have most likely not been built and
-    # we just move on
-    from . import sio_io  # noqa: F401
-except ImportError:
-    pass
-
-try:
-    # Same mechanism as for the sio_io above
-    from . import data_source  # noqa: F401
-except ImportError:
-    pass
+from . import reading
 
 __all__ = [
     "__version__",
-    "Frame",
-    "LinkNavigator",
-    "LinkCollection",
-    "ReturnFrom",
-    "ReturnTo",
     "reading",
-    "version",
 ]
 
-if "root_io" in locals():
-    __all__.append("root_io")
-if "sio_io" in locals():
-    __all__.append("sio_io")
-if "data_source" in locals():
-    __all__.append("data_source")
+try:
+    from .frame import Frame
+except ModuleNotFoundError as exc:
+    if exc.name not in {"ROOT", "cppyy"}:
+        raise
+else:
+    __all__.append("Frame")
+
+try:
+    from .link_navigator import LinkNavigator, ReturnFrom, ReturnTo, LinkCollection
+except ModuleNotFoundError as exc:
+    if exc.name != "ROOT":
+        raise
+else:
+    __all__.extend(["LinkNavigator", "LinkCollection", "ReturnFrom", "ReturnTo"])
+
+try:
+    from . import version
+except ModuleNotFoundError as exc:
+    if exc.name != "ROOT":
+        raise
+else:
+    __all__.append("version")
+
+# Preserve existing try/except ImportError for optional backend modules:
+# they raise ImportError when their C++ dictionary/library is not built even
+# when ROOT is installed.
+for _optional_mod in ("root_io", "sio_io", "data_source"):
+    try:
+        __import__(f"{__name__}.{_optional_mod}")
+    except ImportError:
+        pass
+    else:
+        __all__.append(_optional_mod)

@@ -13,6 +13,7 @@ endif()
 
 if (NOT ENABLE_ROOT)
   list(APPEND python_excludes REGEX .*root_.*\\.py$ EXCLUDE)
+  list(APPEND python_excludes REGEX .*arrow_io\\.py$ EXCLUDE)
 endif()
 
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/podio
