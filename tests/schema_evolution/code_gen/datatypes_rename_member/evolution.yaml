@@ -10,4 +10,3 @@ migrations:
       rename_member:
         from: oldTime
         to: time
-        
