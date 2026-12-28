@@ -314,6 +314,7 @@ class SchemaEvolutionJudge:
         same_type_adds_drops = self.filter_types_with_adds_and_drops(
             added_members, dropped_members
         )
+        potential_renames = []
         for added_member, dropped_member in same_type_adds_drops:
             if (
                 self.check_rename(
@@ -321,6 +322,12 @@ class SchemaEvolutionJudge:
                 )
                 == self.RenameResult.UNHANDLED
             ):
+                potential_renames.append((added_member, dropped_member))
+
+        # A later explicit rename can account for either member of an earlier pair.
+        remaining = set(schema_changes)
+        for added_member, dropped_member in potential_renames:
+            if added_member in remaining and dropped_member in remaining:
                 warnings.append(
                     f"Definition '{dropped_member.klassname}' has a potential "
                     f"rename: '{dropped_member.member.name}' -> "
