@@ -336,6 +336,7 @@ class SchemaEvolutionJudge:
                 )
 
         return warnings
+        
     def _heuristics(
         self,
         old_datamodel,

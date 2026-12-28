@@ -9,4 +9,5 @@ datatypes:
     Members:
       - int unchangedMember // a member that doesn't change
       - double energy // the old name
+      - double time // time of the hit
       - float anotherNonChange // another member that doesn't change
