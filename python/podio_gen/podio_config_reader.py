@@ -261,11 +261,14 @@ class ClassDefinitionValidator:
                 )
             cls._check_required_fields(name, definition, cls.required_interface_keys, "interface")
             cls._check_interface_types(name, definition, all_types)
+            cls._check_accessor_clashes(
+                name, definition, [], datamodel.options.get("getSyntax", False)
+            )
 
     @classmethod
     def _check_datatype(cls, classname, definition, expose_pod_members, datamodel, upstream_edm):
         """Check that a datatype only defines valid types and relations."""
-        cls._check_members(
+        exposed_members = cls._check_members(
             classname,
             definition.get("Members", []),
             expose_pod_members,
@@ -273,6 +276,9 @@ class ClassDefinitionValidator:
             upstream_edm,
         )
         cls._check_relations(classname, definition, datamodel, upstream_edm)
+        cls._check_accessor_clashes(
+            classname, definition, exposed_members, datamodel.options.get("getSyntax", False)
+        )
 
     @classmethod
     def _check_links(cls, datamodel, upstream_edm):
@@ -293,12 +299,14 @@ class ClassDefinitionValidator:
 
     @classmethod
     def _check_members(cls, classname, members, expose_pod_members, datamodel, upstream_edm):
-        """Check the members of a class for name clashes or undefined classes."""
+        """Check the members of a class for name clashes or undefined classes.
+        Returns the members of components that are exposed by the class."""
         all_types = list(datamodel.components.keys())
         ext_types = upstream_edm.components.keys() if upstream_edm else []
         all_types.extend(ext_types)
 
         all_members = {}
+        exposed_members = []
         for member in members:
             is_builtin = member.is_builtin or member.is_builtin_array
             in_definitions = member.full_type in all_types or member.array_type in all_types
@@ -326,6 +334,41 @@ class ClassDefinitionValidator:
                         )
 
                     all_members[sub_member.name] = f"member '{member.name}'"
+                    exposed_members.append(sub_member)
+
+        return exposed_members
+
+    @classmethod
+    def _check_accessor_clashes(cls, classname, definition, exposed_members, get_syntax):
+        """Check that all members and relations of a class lead to distinct names in
+        the generated code."""
+        # The accessors and the fields of the Data class are in different scopes
+        accessors, data_fields = {}, {}
+
+        def _add_name(scope, name, member):
+            if name in scope:
+                raise DefinitionError(
+                    f"'{member.name}' clashes with '{scope[name]}' in class '{classname}', "
+                    f"because both would define '{name}' in the generated code"
+                )
+            scope[name] = member.name
+
+        for member in definition.get("Members", []):
+            _add_name(accessors, member.getter_name(get_syntax), member)
+            _add_name(data_fields, member.name, member)
+
+        for member in exposed_members + definition.get("OneToOneRelations", []):
+            _add_name(accessors, member.getter_name(get_syntax), member)
+
+        for member in definition.get("OneToManyRelations", []) + definition.get(
+            "VectorMembers", []
+        ):
+            _add_name(accessors, member.getter_name(get_syntax), member)
+            _add_name(accessors, f"{member.name}_size", member)
+            # The start and end of the range are also stored in the Data class
+            for name in (f"{member.name}_begin", f"{member.name}_end"):
+                _add_name(accessors, name, member)
+                _add_name(data_fields, name, member)
 
     @classmethod
     def _check_relations(cls, classname, definition, datamodel, upstream_edm):

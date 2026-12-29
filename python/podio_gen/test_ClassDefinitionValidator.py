@@ -7,6 +7,7 @@ Check some cases that should fail the class definition validator
 from __future__ import print_function, absolute_import, unicode_literals
 import unittest
 from copy import deepcopy
+from itertools import combinations
 
 from podio_gen.podio_config_reader import (
     ClassDefinitionValidator,
@@ -376,6 +377,78 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
         with self.assertRaises(DefinitionError):
             self.validate(make_dm({}, datatype), False)
 
+    def _make_clash_dm(self, get_syntax, expose=False, **categories):
+        """Make a datamodel with one datatype that has a member / relation of the
+        given names in each category"""
+        types = {"Members": "int", "VectorMembers": "float"}
+        datatype = deepcopy(self.valid_datatype)
+        datatype["DataType"]["Members"] = []
+        for category, names in categories.items():
+            datatype["DataType"][category] = [
+                MemberVariable(type=types.get(category, "DataType"), name=name) for name in names
+            ]
+        if expose:
+            datatype["DataType"]["Members"].append(MemberVariable(type="Component", name="comp"))
+        options = {"exposePODMembers": expose, "getSyntax": get_syntax}
+        return make_dm(self.valid_component, datatype, options=options)
+
+    def _assert_clash(self, get_syntax, **kwargs):
+        """Assert that the names in the passed categories are rejected"""
+        with self.subTest(get_syntax=get_syntax, **kwargs):
+            with self.assertRaisesRegex(DefinitionError, "clashes with"):
+                self.validate(self._make_clash_dm(get_syntax, **kwargs))
+
+    def _assert_no_clash(self, get_syntax, **kwargs):
+        """Assert that the names in the passed categories are accepted"""
+        with self.subTest(get_syntax=get_syntax, **kwargs):
+            self._assert_no_exception(
+                DefinitionError,
+                "{} should allow names that are distinct in the generated code",
+                self.validate,
+                self._make_clash_dm(get_syntax, **kwargs),
+            )
+
+    def test_datatype_same_name_in_categories(self):
+        """Test that names have to be unique among all members and relations"""
+        categories = ("Members", "VectorMembers", "OneToOneRelations", "OneToManyRelations")
+        for get_syntax in (False, True):
+            for first, second in combinations(categories, 2):
+                self._assert_clash(get_syntax, **{first: ["foo"], second: ["foo"]})
+            for category in categories:
+                self._assert_clash(get_syntax, **{category: ["foo", "foo"]})
+
+        # The first letter is only capitalized in the accessors with getSyntax
+        self._assert_clash(True, Members=["foo"], OneToOneRelations=["Foo"])
+        self._assert_no_clash(False, Members=["foo"], OneToOneRelations=["Foo"])
+
+    def test_datatype_range_accessor_clashes(self):
+        """Test that the _size, _begin and _end accessors are considered"""
+        for multi in ("VectorMembers", "OneToManyRelations"):
+            for name in ("foo_size", "foo_begin", "foo_end"):
+                self._assert_clash(False, **{multi: ["foo"], "Members": [name]})
+                self._assert_clash(False, **{multi: ["foo"], "OneToOneRelations": [name]})
+                self._assert_no_clash(True, **{multi: ["foo"], "OneToOneRelations": [name]})
+
+            # The Data class always has members for the begin and the end
+            self._assert_clash(True, **{multi: ["foo"], "Members": ["foo_begin"]})
+            self._assert_clash(True, **{multi: ["foo"], "Members": ["foo_end"]})
+            self._assert_no_clash(True, **{multi: ["foo"], "Members": ["foo_size"]})
+
+    def test_datatype_exposed_member_clashes(self):
+        """Test that component members only clash with relations if they are exposed"""
+        for category in ("VectorMembers", "OneToOneRelations", "OneToManyRelations"):
+            self._assert_clash(False, expose=True, **{category: ["aFloat"]})
+            datamodel = self._make_clash_dm(False, Members=["foo"], **{category: ["aFloat"]})
+            datamodel.datatypes["DataType"]["Members"].append(
+                MemberVariable(type="Component", name="comp")
+            )
+            self._assert_no_exception(
+                DefinitionError,
+                "{} should allow for reuse of component names if they are not exposed",
+                self.validate,
+                datamodel,
+            )
+
     def test_component_valid_upstream(self):
         """Test that a component from an upstream datamodel passes here"""
         component = {
@@ -546,6 +619,14 @@ class ClassDefinitionValidatorTest(unittest.TestCase):  # pylint: disable=too-ma
             del int_type["InterfaceType"][req]
             with self.assertRaises(DefinitionError):
                 self.validate(make_dm({}, self.valid_datatype, int_type), False)
+
+    def test_interface_duplicate_member(self):
+        self.valid_interface["InterfaceType"]["Members"] = [
+            MemberVariable(type="int", name="definedTwice"),
+            MemberVariable(type="float", name="definedTwice"),
+        ]
+        with self.assertRaisesRegex(DefinitionError, "clashes with"):
+            self.validate(make_dm({}, self.valid_datatype, self.valid_interface, {}))
 
     def test_interface_only_defined_datatypes(self):
         """Make sure that the interface only uses defined datatypes"""
