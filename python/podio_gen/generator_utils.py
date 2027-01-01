@@ -40,9 +40,11 @@ def get_julia_type(cpp_type, is_array=False, array_type=None, array_size=None):
         "bool": "Bool",
         "long": "Int64",
         "unsigned int": "UInt32",
+        "unsigned": "UInt32",
         "unsigned long": "UInt64",
         "char": "Char",
         "short": "Int16",
+        "uint16_t": "UInt16",
         "long long": "Int64",
         "unsigned long long": "UInt64",
     }
