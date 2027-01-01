@@ -1085,6 +1085,9 @@ have resolvable schema evolution incompatibilities:")
                 stl_includes.append(include)
             elif self.upstream_edm and self.upstream_edm.options["includeSubfolder"] in include:
                 upstream_includes.append(include)
+            elif include.startswith("#include"):
+                # Without includeSubfolder the headers of the datamodel have no prefix
+                package_includes.append(include)
             else:
                 print(f"Warning: unable to include '{include}'")
 
