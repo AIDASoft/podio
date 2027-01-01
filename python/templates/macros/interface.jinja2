@@ -6,7 +6,7 @@
 {%- endif %}
 {% if member.sub_members %}
 {% for sub_member in member.sub_members %}
-    virtual {{ sub_member.getter_return_type() }} {{ sub_member.getter_name(get_sytnax) }}() const = 0;
+    virtual {{ sub_member.getter_return_type() }} {{ sub_member.getter_name(get_syntax) }}() const = 0;
 {% endfor %}
 {% endif %}
 
@@ -22,7 +22,7 @@
 {%- endif %}
 {% if member.sub_members %}
 {% for sub_member in member.sub_members %}
-    {{ sub_member.getter_return_type() }} {{ sub_member.getter_name(get_sytnax) }}() const final { return m_value.{{ sub_member.getter_name(get_syntax) }}(); }
+    {{ sub_member.getter_return_type() }} {{ sub_member.getter_name(get_syntax) }}() const final { return m_value.{{ sub_member.getter_name(get_syntax) }}(); }
 {% endfor %}
 {% endif %}
 
@@ -40,7 +40,7 @@
 {% if member.sub_members %}
 {% for sub_member in member.sub_members %}
   /// Access the member of {{ member.docstring }}
-  {{ sub_member.getter_return_type() }} {{ sub_member.getter_name(get_sytnax) }}() const { return m_self->{{ sub_member.getter_name(get_syntax) }}(); }
+  {{ sub_member.getter_return_type() }} {{ sub_member.getter_name(get_syntax) }}() const { return m_self->{{ sub_member.getter_name(get_syntax) }}(); }
 {% endfor %}
 {% endif %}
 
