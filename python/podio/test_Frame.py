@@ -160,8 +160,10 @@ class FrameTest(unittest.TestCase):
 
         frame.put_parameter("real_float_vec", [1.23, 4.56, 7.89], as_type="float")
         f_vec = frame.get_parameter("real_float_vec", as_type="float")
+        self.assertEqual(frame.get_param_info("real_float_vec"), {"float": 3})
         self.assertEqual(len(f_vec), 3)
-        self.assertEqual(vec, [1.23, 4.56, 7.89])
+        for actual, expected in zip(f_vec, vec):
+            self.assertAlmostEqual(actual, expected, places=5)
 
         frame.put_parameter("float_as_float", 3.14, as_type="float")
         self.assertAlmostEqual(frame.get_parameter("float_as_float"), 3.14, places=5)
