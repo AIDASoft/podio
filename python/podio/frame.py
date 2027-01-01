@@ -297,6 +297,9 @@ class Frame:
                 # Always store floats as doubles from the python side
                 par_type = par_type.replace("float", "double")
 
+            # Implicit conversion to std::vector<float> can be very slow in cppyy.
+            if par_type == "std::vector<float>":
+                value = cppyy.gbl.std.vector["float"](value)
             self._frame.putParameter[par_type](key, value)
         else:
             if as_type is not None:
