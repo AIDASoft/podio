@@ -3,6 +3,7 @@
 
 import unittest
 
+from podio_gen.generator_utils import ALLOWED_FIXED_WIDTH_TYPES, BUILTIN_TYPES
 from podio_gen.podio_config_reader import MemberParser
 
 
@@ -163,3 +164,42 @@ class MemberVariableTest(unittest.TestCase):
             with self.subTest(declaration=declaration, version=version):
                 member = parser.parse(declaration, False)
                 self.assertEqual(member.qualified_as_version(version), expected_qualified_str)
+
+    def test_julia_type_builtin(self):
+        """Test that all builtin types are mapped to existing julia types"""
+
+        expected_types = {
+            "bool": "Bool",
+            "char": "Char",
+            "short": "Int16",
+            "int": "Int32",
+            "long": "Int64",
+            "long long": "Int64",
+            "unsigned": "UInt32",
+            "unsigned int": "UInt32",
+            "unsigned long": "UInt64",
+            "unsigned long long": "UInt64",
+            "float": "Float32",
+            "double": "Float64",
+            "int16_t": "Int16",
+            "int32_t": "Int32",
+            "int64_t": "Int64",
+            "uint16_t": "UInt16",
+            "uint32_t": "UInt32",
+            "uint64_t": "UInt64",
+        }
+        # Make sure that no type is forgotten here
+        self.assertEqual(set(expected_types), set(BUILTIN_TYPES + ALLOWED_FIXED_WIDTH_TYPES))
+
+        # The std:: prefix is optional for fixed width types
+        for cpp_type in ALLOWED_FIXED_WIDTH_TYPES:
+            expected_types[f"std::{cpp_type}"] = expected_types[cpp_type]
+
+        parser = MemberParser()
+        for cpp_type, julia_type in expected_types.items():
+            with self.subTest(cpp_type=cpp_type):
+                member = parser.parse(f"{cpp_type} member", False)
+                self.assertEqual(member.julia_type, julia_type)
+
+                member = parser.parse(f"std::array<{cpp_type}, 3> member", False)
+                self.assertEqual(member.julia_type, f"MVector{{3, {julia_type}}}")

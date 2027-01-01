@@ -183,6 +183,7 @@ Builtin types mapping in Julia
 | `short` | `Int16` |
 | `int` | `Int32` |
 | `unsigned int` | `UInt32` |
+| `unsigned` | `UInt32` |
 | `float` | `Float32` |
 | `double` | `Float64` |
 | `long` | `Int64` |
