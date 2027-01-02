@@ -27,6 +27,8 @@
 #include "interface_extension_model/EnergyInterface.h"
 #include "interface_extension_model/ExampleWithInterfaceRelationCollection.h"
 #include "interface_extension_model/TestInterfaceLinkCollection.h"
+#include "interface_extension_model/TestTreeLinkCollection.h"
+#include "interface_extension_model/TreeNodeCollection.h"
 
 #include "podio/Frame.h"
 #include "podio/LinkCollection.h"
@@ -470,6 +472,25 @@ auto createExampleWithExtensionInterfaceCollection(const ExampleHitCollection& h
   return coll;
 }
 
+auto createTreeNodeCollection(const ExampleHitCollection& hits, const iextension::AnotherHitCollection& anotherHits) {
+  auto nodes = iextension::TreeNodeCollection{};
+  auto root = nodes.create(1.0);
+  auto child = nodes.create(2.0);
+  root.addchildren(child);
+  root.addchildren(anotherHits[0]);
+  child.parent(root);
+  child.addchildren(hits[0]);
+  return nodes;
+}
+
+auto createTreeLinkCollection(const ExampleHitCollection& hits, const iextension::TreeNodeCollection& nodes) {
+  auto links = iextension::TestTreeLinkCollection{};
+  auto link = links.create();
+  link.set(hits[0]);
+  link.set(iextension::TreeElement(nodes[1]));
+  return links;
+}
+
 podio::Frame makeFrame(int iFrame) {
   podio::Frame frame{};
 
@@ -536,6 +557,8 @@ podio::Frame makeFrame(int iFrame) {
   const auto& anotherHits = frame.put(createAnotherHitCollection(iFrame), "anotherHits");
   frame.put(createExampleWithExtensionInterfaceCollection(hits, anotherHits), "extension_interface_relation");
   frame.put(createLinkWithExtensionInterfaceCollection(hits, anotherHits), "extension_interface_links");
+  const auto& treeNodes = frame.put(createTreeNodeCollection(hits, anotherHits), "extension_tree_nodes");
+  frame.put(createTreeLinkCollection(hits, treeNodes), "extension_tree_links");
 
   return frame;
 }
