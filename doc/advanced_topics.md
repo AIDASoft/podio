@@ -178,9 +178,10 @@ older schema version.
 The following table lists the evolutions that require manual intervention, but
 that are taken care of by the podio machinery.
 
-| `<change_type>` | description              | `<change_args>`                      |
-|-----------------|--------------------------|--------------------------------------|
-| `rename_member` | Rename a member variable | `{from: <old-name>, to: <new-name>}` |
+| `<change_type>`   | description              | `<change_args>`                      |
+|-------------------|--------------------------|--------------------------------------|
+| `rename_member`   | Rename a member variable | `{from: <old-name>, to: <new-name>}` |
+| `rename_datatype` | Rename a datatype        | `{from: <old-name>, to: <new-name>}` |
 
 An example evolution file looks like
 ```yaml

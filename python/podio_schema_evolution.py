@@ -330,6 +330,53 @@ class SchemaEvolutionJudge:
 
         return warnings
 
+    def heuristics_datatypes(
+        self, rename_candidates, schema_changes, read_schema_changes, warnings
+    ):
+        """Replace dropped / added pairs of datatypes by a rename where that is
+        unambiguous and add a warning where it is not. The candidates map each
+        dropped datatype to all added ones with the same members"""
+        known_renames = {
+            (change.name_old, change.name_new): change
+            for change in read_schema_changes
+            if isinstance(change, RenamedDataType)
+        }
+
+        # Renames from the evolution file go first, since they can make the
+        # remaining ones unambiguous
+        renames = {}
+        for dropped, candidates in rename_candidates.items():
+            known = [a for a in candidates if (dropped.klassname, a.klassname) in known_renames]
+            if len(known) == 1:
+                renames[dropped] = known[0]
+
+        taken = set(renames.values())
+        unresolved = {
+            dropped: [added for added in candidates if added not in taken]
+            for dropped, candidates in rename_candidates.items()
+            if dropped not in renames
+        }
+
+        for dropped, candidates in unresolved.items():
+            if len(candidates) == 1 and sum(candidates[0] in c for c in unresolved.values()) == 1:
+                renames[dropped] = candidates[0]
+            elif candidates:
+                new_names = ", ".join(sorted(f"'{added.klassname}'" for added in candidates))
+                warnings.append(
+                    f"Ambiguous potential rename of datatype '{dropped.klassname}' into "
+                    f"{new_names}. Use 'rename_datatype' in the evolution file to resolve it."
+                )
+
+        for dropped, added in renames.items():
+            names = (dropped.klassname, added.klassname)
+            schema_changes.remove(dropped)
+            # several old datatypes can be explicitly renamed to the same new one
+            if added in schema_changes:
+                schema_changes.remove(added)
+            schema_changes.append(known_renames.get(names, RenamedDataType(*names)))
+
+        return warnings
+
     def _heuristics(
         self,
         old_datamodel,
@@ -407,25 +454,17 @@ class SchemaEvolutionJudge:
                     sig.add((member.name, member.full_type))
             return sig
 
-        for dropped in dropped_datatypes:
-            dropped_sig = _member_signature(dropped.datatype)
-            is_known_evolution = False
-            for added in added_datatypes:
-                if dropped_sig == _member_signature(added.datatype):
-                    for schema_change in read_schema_changes:
-                        if isinstance(schema_change, RenamedDataType) and (
-                            schema_change.name_old == dropped.klassname
-                            and schema_change.name_new == added.klassname
-                        ):
-                            schema_changes.remove(dropped)
-                            schema_changes.remove(added)
-                            schema_changes.append(schema_change)
-                            is_known_evolution = True
-                    if not is_known_evolution:
-                        renamed = RenamedDataType(dropped.klassname, added.klassname)
-                        schema_changes.remove(dropped)
-                        schema_changes.remove(added)
-                        schema_changes.append(renamed)
+        rename_candidates = {
+            dropped: [
+                added
+                for added in added_datatypes
+                if _member_signature(dropped.datatype) == _member_signature(added.datatype)
+            ]
+            for dropped in dropped_datatypes
+        }
+        warnings = self.heuristics_datatypes(
+            rename_candidates, schema_changes, read_schema_changes, warnings
+        )
 
         # are there dropped/added component pairs that could be interpreted as rename?
         dropped_components = [
@@ -440,7 +479,9 @@ class SchemaEvolutionJudge:
             for added in added_components:
                 added_members = {member.name: member for member in added.component["Members"]}
                 if set(dropped_members.keys()) == set(added_members.keys()):
-                    warnings.append(f"Potential rename of '{dropped.name}' into '{added.name}'.")
+                    warnings.append(
+                        f"Potential rename of '{dropped.klassname}' into '{added.klassname}'."
+                    )
 
         return schema_changes, warnings, errors
 
