@@ -27,7 +27,10 @@ void SIOReader::openFile(const std::string& filename) {
   }
 
   // NOTE: reading TOC record first because that jumps back to the start of the file!
-  readFileTOCRecord();
+  if (!readFileTOCRecord()) {
+    m_stream.close();
+    throw std::runtime_error("SIOReader: cannot read the table of contents from " + filename);
+  }
   // Filter the available records from the TOC to remove records that are
   // stored, but use reserved record names for podio meta data
   const auto recordNames = m_tocRecord.getRecordNames();

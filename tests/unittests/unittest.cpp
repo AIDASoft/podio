@@ -1510,6 +1510,25 @@ TEST_CASE("Readers can only open files once with RNTuple", "[UBSAN-FAIL][basics]
 #endif
 
 #if PODIO_ENABLE_SIO
+TEST_CASE("SIOReader rejects a missing table of contents marker", "[basics][sio]") {
+  const std::string filename = "unittests_missing_toc.sio";
+  const auto writeFile = [&filename]() {
+    podio::SIOWriter writer(filename);
+    writer.writeFrame(podio::Frame{}, podio::Category::Event);
+  };
+
+  writeFile();
+  std::filesystem::resize_file(filename, std::filesystem::file_size(filename) - podio::sio_helpers::SIOTocInfoSize);
+
+  podio::SIOReader reader;
+  REQUIRE_THROWS_AS(reader.openFile(filename), std::runtime_error);
+
+  // A failed open must still allow the reader to open a valid file.
+  writeFile();
+  reader.openFile(filename);
+  REQUIRE(reader.getEntries(podio::Category::Event) == 1);
+}
+
 TEST_CASE("Readers can only open files once with SIO", "[basics][sio]") {
   runOpenOnlyOnceCheck<podio::SIOReader, podio::SIOWriter>("unittests_open_only_once.sio");
 }

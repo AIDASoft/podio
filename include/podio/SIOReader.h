@@ -82,6 +82,7 @@ public:
   /// @param filename The path to the file to read from
   ///
   /// @throws std::logic_error if a file has already been opened with this reader
+  /// @throws std::runtime_error if the file cannot be opened or its table of contents cannot be read
   void openFile(const std::string& filename);
 
 private:
