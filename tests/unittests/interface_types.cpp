@@ -9,6 +9,8 @@
 #include "interface_extension_model/AnotherHit.h"
 #include "interface_extension_model/EnergyInterface.h"
 #include "interface_extension_model/MutableAnotherHit.h"
+#include "interface_extension_model/TreeElement.h"
+#include "interface_extension_model/TreeNodeCollection.h"
 
 #include "datamodel/ExampleCluster.h"
 #include "podio/ObjectID.h"
@@ -220,4 +222,29 @@ TEST_CASE("InterfaceType extension model", "[interface-types][extension]") {
   REQUIRE(wrapper.energy() == 4.2f);
   REQUIRE(wrapper.isA<iextension::AnotherHit>());
   REQUIRE(wrapper.as<iextension::AnotherHit>().energy() == 4.2f);
+}
+
+TEST_CASE("InterfaceType relation to own type", "[interface-types][extension][relations]") {
+  REQUIRE_FALSE(iextension::TreeElement::makeEmpty().isAvailable());
+
+  auto nodes = iextension::TreeNodeCollection{};
+  auto root = nodes.create(1.0);
+  auto child = nodes.create(2.0);
+  auto hit = iextension::MutableAnotherHit{};
+  hit.energy(3.0);
+
+  root.addchildren(child);
+  root.addchildren(hit);
+  child.parent(root);
+
+  REQUIRE_FALSE(root.parent().isAvailable());
+  REQUIRE(child.parent() == root);
+  REQUIRE(child.parent().energy() == 1.0);
+
+  const auto children = child.parent().as<iextension::TreeNode>().children();
+  REQUIRE(children.size() == 2);
+  REQUIRE(children[0].isA<iextension::TreeNode>());
+  REQUIRE(children[0] == child);
+  REQUIRE(children[1].isA<iextension::AnotherHit>());
+  REQUIRE(children[1].energy() == 3.0);
 }

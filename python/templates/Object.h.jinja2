@@ -82,5 +82,13 @@ std::ostream& operator<<(std::ostream& o, const {{ class.bare_type }}& value);
 {{ macros.std_hash(class) }}
 
 {{ workarounds.ld_library_path(class) }}
+{% if includes_end %}
+
+// The relations to these types lead back to this class, so their headers need
+// the class above
+{% for include in includes_end %}
+{{ include }}
+{% endfor %}
+{% endif %}
 
 #endif

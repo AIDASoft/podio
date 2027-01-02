@@ -125,6 +125,7 @@ The following keys / variables are filled for each datatype
 | `OneToManyRelations`          | The one-to-many relation members of the datatype as a list of `MemberVariable`s                                                                                    |
 | `VectorMembers`               | The vector members of the datatype as a list of `MemberVariable`s                                                                                                  |
 | `includes`                    | The include directives for the user facing classes header files                                                                                      |
+| `includes_end`                | The include directives at the end of the immutable user facing classes header files, for relations that lead back to the class itself                     |
 | `includes_cc`                 | The include directives for the implementations of the user facing classes                                                                                 |
 | `includes_data`               | The necessary include directives for the `Data` POD types                                                                                                |
 | `includes_obj`                | The include directives for the `Obj` classes headers.                                                                                                    |

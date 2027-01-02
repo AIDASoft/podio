@@ -387,10 +387,30 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
 
     def do_process_interface(self, _, interface):
         """Process an interface definition and generate the necessary code"""
-        interface["include_types"] = [
-            self._build_include_for_class(
-                f"{t.bare_type}Collection", self._needs_include(t.full_type)
-            )
+        # The types used by the members have to be complete before the interface
+        includes = self._get_member_includes(interface["Members"])
+        includes_end, circular_types = [], []
+        fwd_declarations = defaultdict(list)
+        for if_type in interface["Types"]:
+            include_from = self._needs_include(if_type.full_type)
+            if self._leads_to(if_type.full_type, interface["class"].full_type):
+                # The Collection header needs the complete interface, so it can't
+                # be included here. The handles only need a declaration of it
+                circular_types.append(if_type)
+                for name in (if_type.bare_type, f"Mutable{if_type.bare_type}"):
+                    fwd_declarations[if_type.namespace].append(name)
+                    includes_end.append(self._build_include_for_class(name, include_from))
+            else:
+                includes.append(
+                    self._build_include_for_class(f"{if_type.bare_type}Collection", include_from)
+                )
+
+        interface["include_types"] = includes
+        interface["include_types_end"] = includes_end
+        interface["circular_types"] = circular_types
+        interface["forward_declarations"] = fwd_declarations
+        interface["mutable_types"] = [
+            f"{'::' + t.namespace + '::' if t.namespace else ''}Mutable{t.bare_type}"
             for t in interface["Types"]
         ]
 
@@ -406,6 +426,15 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             if self._is_in(rel_type.full_type, "interfaces"):
                 # Interfaces do not have a Collection header
                 include_header = rel_type.bare_type
+                # and only include the ones that do not lead back to them
+                for if_type in self._get_definition(rel_type.full_type, "interfaces")["Types"]:
+                    if self._leads_to(if_type.full_type, rel_type.full_type):
+                        link["include_types"].append(
+                            self._build_include_for_class(
+                                f"{if_type.bare_type}Collection",
+                                self._needs_include(if_type.full_type),
+                            )
+                        )
             link["include_types"].append(
                 self._build_include_for_class(
                     include_header, self._needs_include(rel_type.full_type)
@@ -427,9 +456,46 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             print(summaryline)
         print()
 
+    def _get_definition(self, classname, category):
+        """Get a definition from this datamodel or the upstream one (None if unknown)"""
+        definition = getattr(self.datamodel, category).get(classname)
+        if definition is None and self.upstream_edm:
+            definition = getattr(self.upstream_edm, category).get(classname)
+        return definition
+
+    def _leads_to(self, start, target, one_to_one=True):
+        """Check whether following relations and interfaced types from start leads to target"""
+        to_visit, visited = [start], set()
+        while to_visit:
+            name = to_visit.pop()
+            if name == target:
+                return True
+            if name in visited:
+                continue
+            visited.add(name)
+
+            if interface := self._get_definition(name, "interfaces"):
+                to_visit.extend(t.full_type for t in interface["Types"])
+            elif datatype := self._get_definition(name, "datatypes"):
+                relations = datatype["OneToManyRelations"]
+                if one_to_one:
+                    relations = relations + datatype["OneToOneRelations"]
+                to_visit.extend(r.full_type for r in relations)
+        return False
+
+    def _is_circular(self, datatype, relation):
+        """Check whether the header of a OneToManyRelation to another type would
+        include the header of the datatype again. OneToOneRelations don't matter for
+        this, because they are only forward declared"""
+        name = datatype["class"].full_type
+        return relation.full_type != name and self._leads_to(
+            relation.full_type, name, one_to_one=False
+        )
+
     def _preprocess_for_class(self, datatype):
         """Do the preprocessing that is necessary for the classes and Mutable classes"""
         includes = set(datatype["includes_data"])
+        includes_end = set()
         fwd_declarations = defaultdict(list)
         fwd_declarations[datatype["class"].namespace] = [
             f"{datatype['class'].bare_type}Collection"
@@ -455,7 +521,10 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
         for relation in datatype["OneToManyRelations"]:
             if self._is_in(relation.full_type, "interfaces"):
                 relation.interface_types = self.datamodel.interfaces[relation.full_type]["Types"]
-            if self._needs_include(relation.full_type):
+            if self._is_circular(datatype, relation):
+                fwd_declarations[relation.namespace].append(relation.bare_type)
+                includes_end.add(self._build_include(relation))
+            elif self._needs_include(relation.full_type):
                 includes.add(self._build_include(relation))
 
         for vectormember in datatype["VectorMembers"]:
@@ -484,6 +553,7 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             fwd_declarations[if_type.namespace].append(if_type.bare_type)
 
         datatype["includes"] = self._sort_includes(includes)
+        datatype["includes_end"] = sorted(includes_end)
         datatype["includes_cc"] = self._sort_includes(includes_cc)
         datatype["forward_declarations"] = fwd_declarations
 
@@ -503,6 +573,9 @@ class CPPClassGenerator(ClassGeneratorBaseMixin):
             if not relation.is_builtin:
                 if relation.full_type == datatype["class"].full_type:
                     includes_cc.add(self._build_include(datatype["class"]))
+                elif self._is_circular(datatype, relation):
+                    fwd_declarations[relation.namespace].append(relation.bare_type)
+                    includes_cc.add(self._build_include(relation))
                 else:
                     includes.add(self._build_include(relation))
 

@@ -14,6 +14,8 @@
 #include "interface_extension_model/EnergyInterface.h"
 #include "interface_extension_model/ExampleWithInterfaceRelationCollection.h"
 #include "interface_extension_model/TestInterfaceLinkCollection.h"
+#include "interface_extension_model/TestTreeLinkCollection.h"
+#include "interface_extension_model/TreeNodeCollection.h"
 
 #include "podio/Frame.h"
 #include "podio/Reader.h"
@@ -136,6 +138,31 @@ void checkInterfaceExtension(const podio::Frame& event) {
   ASSERT(link.get<iextension::EnergyInterface>() == hits[1], "Link to interface 'TO' not persisted correctly");
 }
 
+void checkTreeNodes(const podio::Frame& event) {
+  const auto& nodes = event.get<iextension::TreeNodeCollection>("extension_tree_nodes");
+  ASSERT(nodes.size() == 2, "extension_tree_nodes should have two elements")
+
+  const auto& hits = event.get<ExampleHitCollection>("hits");
+  const auto& anotherHits = event.get<iextension::AnotherHitCollection>("anotherHits");
+
+  ASSERT(!nodes[0].parent().isAvailable(), "The root node should not have a parent")
+  ASSERT(nodes[1].parent() == nodes[0], "Relation to an interface of the same type not persisted correctly")
+
+  const auto rootChildren = nodes[0].children();
+  ASSERT(rootChildren.size() == 2, "The root node should have two children")
+  ASSERT(rootChildren[0] == nodes[1], "Relations to an interface of the same type not persisted correctly")
+  ASSERT(rootChildren[1] == anotherHits[0], "Relations to an interface of the same type not persisted correctly")
+
+  const auto children = nodes[1].children();
+  ASSERT(children.size() == 1, "The child node should have one child")
+  ASSERT(children[0] == hits[0], "Relations to an interface of the same type not persisted correctly")
+
+  const auto& links = event.get<iextension::TestTreeLinkCollection>("extension_tree_links");
+  ASSERT(links.size() == 1, "extension_tree_links should have one element")
+  ASSERT(links[0].get<ExampleHit>() == hits[0], "Link 'FROM' not persisted correctly")
+  ASSERT(links[0].get<iextension::TreeElement>() == nodes[1], "Link 'TO' not persisted correctly")
+}
+
 template <typename ReaderT>
 int read_frames(const std::string& filename, bool assertBuildVersion = true) {
   auto reader = ReaderT();
@@ -224,6 +251,10 @@ int read_frames(const std::string& filename, bool assertBuildVersion = true) {
     }
     if (reader.currentFileVersion() >= podio::version::Version{1, 2, 0}) {
       checkInterfaceExtension(otherFrame);
+    }
+
+    if (assertBuildVersion) {
+      checkTreeNodes(otherFrame);
     }
   }
 

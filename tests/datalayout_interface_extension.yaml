@@ -30,6 +30,16 @@ datatypes:
     OneToManyRelations:
       - iextension::EnergyInterface manyEnergies // multiple relations
 
+  iextension::TreeNode:
+    Description: "Datatype with relations to an interface that can hold the datatype itself"
+    Author: "jahandadirfan"
+    Members:
+      - double energy // the energy
+    OneToOneRelations:
+      - iextension::TreeElement parent // the parent element
+    OneToManyRelations:
+      - iextension::TreeElement children // the child elements
+
 interfaces:
   iextension::EnergyInterface:
     Description: "Generic interface for types with an energy member"
@@ -41,9 +51,25 @@ interfaces:
       - iextension::AnotherHit
     Members:
       - double energy // the energy
+
+  iextension::TreeElement:
+    Description: "Interface for a type that has relations to this interface"
+    Author: "jahandadirfan"
+    Types:
+      - iextension::TreeNode
+      - iextension::AnotherHit
+      - ExampleHit
+    Members:
+      - double energy // the energy
 links:
   iextension::TestInterfaceLink:
     Description: "A link with an interface type for testing"
     Author: "Mateusz Jakub Fila"
     From: ExampleHit
     To: iextension::EnergyInterface
+
+  iextension::TestTreeLink:
+    Description: "A link with an interface type that is also used by one of its types"
+    Author: "jahandadirfan"
+    From: ExampleHit
+    To: iextension::TreeElement

@@ -17,6 +17,17 @@
 #include <memory>
 #include <ostream>
 #include <stdexcept>
+#include <tuple>
+
+{{ utils.forward_decls(forward_declarations) }}
+{% if circular_types %}
+
+namespace podio::detail {
+{% for type in circular_types %}
+OrderKey getOrderKey(const {{ type }}& obj);
+{% endfor %}
+}
+{% endif %}
 
 {{ utils.namespace_open(class.namespace) }}
 {{ utils.doc_user_facing_begin(package_name) }}
@@ -37,7 +48,7 @@ public:
 private:
   /// type alias containing all the mutable types that can be used to initialize
   /// this interface
-  using InterfacedMutableTypes = podio::detail::TupleOfMutableTypes<interfaced_types>;
+  using InterfacedMutableTypes = std::tuple<{{ mutable_types | join(", ") }}>;
 
   /// template variable for determining whether type T is a valid interface type
   template<typename T>
@@ -125,11 +136,7 @@ public:
   {{ class.bare_type }}& operator=({{ class.bare_type }}&&) = default;
 
   /// Create an empty handle
-  static {{ class.bare_type }} makeEmpty() {
-    // We simply chose the first type of the interfaced types here to initialize
-    // an empty handle
-    return {{ Types[0] }}::makeEmpty();
-  }
+  static {{ class.bare_type }} makeEmpty();
 
   static constexpr std::string_view typeName = "{{ class.full_type }}";
 
@@ -191,5 +198,21 @@ struct std::hash<{{ class.full_type }}> {
     return obj.m_self->objHash();
   }
 };
+
+{% if include_types_end %}
+// These types have relations that lead back to this interface, so their headers
+// need the class above
+{% for include in include_types_end %}
+{{ include }}
+{% endfor %}
+{% endif %}
+
+{{ utils.namespace_open(class.namespace) }}
+inline {{ class.bare_type }} {{ class.bare_type }}::makeEmpty() {
+  // We simply chose the first type of the interfaced types here to initialize
+  // an empty handle
+  return {{ Types[0] }}::makeEmpty();
+}
+{{ utils.namespace_close(class.namespace) }}
 
 #endif

@@ -156,6 +156,11 @@ define which `Types` can be used with this interface class, in this case the
 not allow for mutable access to their data.** They can be used in relations
 between objects, just like normal `datatypes`.
 
+A datatype can also have relations to an interface that lists the datatype
+itself, e.g. to build a tree where the parent can be one of several types. In
+this case the header of the interface does not include the `Collection` header of
+that datatype, so it has to be included separately where it is used.
+
 (definition-of-links)=
 ## Definition of links
 Podio offers a templated `Link` class ([see here for more details](links.md))
