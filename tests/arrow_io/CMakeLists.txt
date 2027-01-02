@@ -7,6 +7,7 @@ set(arrow_dependent_tests
   selected_colls_roundtrip_arrow.cpp
   write_frame_arrow_multithreaded.cpp
   read_frame_arrow_multithreaded.cpp
+  test_arrow_writer_directory.cpp
 )
 # Python tests require ROOT dictionaries
 if(ENABLE_ROOT)

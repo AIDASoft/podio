@@ -38,13 +38,19 @@ ArrowWriter::ArrowWriter(const std::string& directory, const Options& options) :
   if (m_options.compression.empty()) {
     m_options.compression = std::string(defaultArrowCompression);
   }
-  if (std::filesystem::exists(m_directory)) {
-    std::filesystem::remove_all(m_directory);
-  }
   if (m_options.compression != "ZSTD" && m_options.compression != "SNAPPY" && m_options.compression != "UNCOMPRESSED") {
     throw std::invalid_argument("Unknown compression: " + m_options.compression);
   }
-  std::filesystem::create_directories(m_directory);
+  if (std::filesystem::exists(m_directory)) {
+    if (!std::filesystem::is_directory(m_directory)) {
+      throw std::runtime_error("Output path exists and is not a directory: " + m_directory);
+    }
+    if (!std::filesystem::is_empty(m_directory)) {
+      throw std::runtime_error("Output directory exists and is not empty: " + m_directory);
+    }
+  } else {
+    std::filesystem::create_directories(m_directory);
+  }
 }
 
 ArrowWriter::ArrowWriter(const std::string& directory) : ArrowWriter(directory, Options{}) {
