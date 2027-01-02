@@ -30,6 +30,13 @@ class SchemaMigration:
     details: Dict[str, Any]
 
     def __post_init__(self):
+        if (
+            isinstance(self.from_version, bool)
+            or not isinstance(self.from_version, int)
+            or isinstance(self.to_version, bool)
+            or not isinstance(self.to_version, int)
+        ):
+            raise ValueError("from_version and to_version must be integers")
         if self.from_version >= self.to_version:
             raise ValueError(
                 f"from_version ({self.from_version}) must be less than "
@@ -39,6 +46,9 @@ class SchemaMigration:
 
     def _validate_change(self):
         """Validate that the change has required fields based on its type."""
+        if not isinstance(self.details, dict):
+            raise ValueError(f"Change type '{self.type.value}' details must be a dictionary")
+
         required_fields = {
             ChangeType.RENAME_MEMBER: ["from", "to"],
             ChangeType.RENAME_DATATYPE: ["from", "to"],
@@ -65,7 +75,7 @@ class SchemaMigrationReader:
     @staticmethod
     def _parse_migrations(data: Dict[str, Any]) -> Dict[str, List[SchemaMigration]]:
         """Parse and validate the migrations section."""
-        if "migrations" not in data:
+        if not isinstance(data, dict) or "migrations" not in data:
             raise ValueError("YAML must contain a 'migrations' key")
 
         migrations_data = data["migrations"]
@@ -97,23 +107,32 @@ class SchemaMigrationReader:
     @staticmethod
     def _parse_single_migration(migration_dict: Dict[str, Any]) -> SchemaMigration:
         """Parse a single migration dictionary."""
+        if not isinstance(migration_dict, dict):
+            raise ValueError("Migration entry must be a dictionary")
+
+        remaining = dict(migration_dict)
         try:
-            from_version = migration_dict.pop("from_version")
-            to_version = migration_dict.pop("to_version")
+            from_version = remaining.pop("from_version")
+            to_version = remaining.pop("to_version")
         except KeyError as exc:
             raise ValueError(f"Migration missing required key: {exc}") from exc
 
-        if not isinstance(from_version, int) or not isinstance(to_version, int):
+        if (
+            isinstance(from_version, bool)
+            or not isinstance(from_version, int)
+            or isinstance(to_version, bool)
+            or not isinstance(to_version, int)
+        ):
             raise ValueError("from_version and to_version must be integers")
 
-        if len(migration_dict) == 0:
+        if len(remaining) == 0:
             valid_types = [ct.value for ct in ChangeType]
             raise ValueError(f"Migration must contain one change type. Valid types: {valid_types}")
 
-        if len(migration_dict) > 1:
+        if len(remaining) > 1:
             raise ValueError("Migration can only have one change type")
 
-        ((change_type_key, change_details),) = migration_dict.items()
+        ((change_type_key, change_details),) = remaining.items()
 
         try:
             change_type = ChangeType(change_type_key)

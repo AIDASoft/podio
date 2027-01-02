@@ -234,11 +234,97 @@ class TestSchemaMigrationReader(unittest.TestCase):
             with self.assertRaises(ValueError) as cm:
                 SchemaMigrationReader.read_yaml(temp_file)
             self.assertIn(
-                "Change type 'rename_member' missing required fields:",
+                "Change type 'rename_member' details must be a dictionary",
                 str(cm.exception),
             )
         finally:
             self._cleanup_temp_file(temp_file)
+
+    def test_change_details_non_dict_variants(self):
+        """Test that string/list/scalar details containing 'from'/'to' are rejected."""
+        for bad_details in ("from to", ["from", "to"], 123, None):
+            with self.assertRaises(ValueError) as cm:
+                SchemaMigration(
+                    from_version=1,
+                    to_version=2,
+                    type=ChangeType.RENAME_MEMBER,
+                    details=bad_details,
+                )
+            self.assertIn(
+                "Change type 'rename_member' details must be a dictionary",
+                str(cm.exception),
+            )
+
+    def test_boolean_versions_rejected(self):
+        """Test that YAML booleans are not accepted as integer versions."""
+        yaml_content = """\
+        migrations:
+          ExampleHit:
+            - from_version: false
+              to_version: true
+              rename_member:
+                from: old
+                to: new
+        """
+        temp_file = self._create_temp_yaml_file(dedent(yaml_content))
+
+        try:
+            with self.assertRaises(ValueError) as cm:
+                SchemaMigrationReader.read_yaml(temp_file)
+            self.assertIn("from_version and to_version must be integers", str(cm.exception))
+        finally:
+            self._cleanup_temp_file(temp_file)
+
+        with self.assertRaises(ValueError) as cm:
+            SchemaMigration(
+                from_version=False,
+                to_version=True,
+                type=ChangeType.RENAME_MEMBER,
+                details={"from": "old", "to": "new"},
+            )
+        self.assertIn("from_version and to_version must be integers", str(cm.exception))
+
+    def test_empty_and_non_dict_yaml_inputs(self):
+        """Test that empty YAML and non-dict migration entries raise ValueError."""
+        temp_file = self._create_temp_yaml_file("")
+        try:
+            with self.assertRaises(ValueError) as cm:
+                SchemaMigrationReader.read_yaml(temp_file)
+            self.assertIn("YAML must contain a 'migrations' key", str(cm.exception))
+        finally:
+            self._cleanup_temp_file(temp_file)
+
+        yaml_content = """\
+        migrations:
+          ExampleHit:
+            - 123
+        """
+        temp_file = self._create_temp_yaml_file(dedent(yaml_content))
+        try:
+            with self.assertRaises(ValueError) as cm:
+                SchemaMigrationReader.read_yaml(temp_file)
+            self.assertIn("Migration entry must be a dictionary", str(cm.exception))
+        finally:
+            self._cleanup_temp_file(temp_file)
+
+    def test_parse_migrations_does_not_mutate_input(self):
+        """Test that parsing migrations does not mutate the caller's dict."""
+        data = {
+            "migrations": {
+                "ExampleHit": [
+                    {
+                        "from_version": 1,
+                        "to_version": 2,
+                        "rename_member": {"from": "old", "to": "new"},
+                    }
+                ]
+            }
+        }
+        first = SchemaMigrationReader._parse_migrations(data)  # pylint: disable=protected-access
+        second = SchemaMigrationReader._parse_migrations(data)  # pylint: disable=protected-access
+        self.assertEqual(first, second)
+        self.assertIn("from_version", data["migrations"]["ExampleHit"][0])
+        self.assertIn("to_version", data["migrations"]["ExampleHit"][0])
 
     def test_missing_change_type(self):
         """Test that migration must contain a change type."""
